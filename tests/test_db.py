@@ -1,8 +1,25 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from evo.db import Store
+from evo.proposals import parse_proposal_json
+
+
+def proposal():
+    return parse_proposal_json(json.dumps({
+        "schema_version": "1.0",
+        "title": "Proposal persistence",
+        "problem": "Ideas are not stored yet.",
+        "hypothesis": "Persistent records improve traceability.",
+        "proposed_change": "Store validated proposal JSON in SQLite.",
+        "expected_benefit": "Avoid losing external improvement ideas.",
+        "risks": ["Duplicate submissions could clutter history."],
+        "validation_plan": ["Submit twice and verify one record."],
+        "scope": "architecture",
+        "created_by": "human",
+    }))
 
 
 class StoreTests(unittest.TestCase):
@@ -15,15 +32,14 @@ class StoreTests(unittest.TestCase):
             stats = store.status()
             self.assertEqual(stats["events"], 1)
             self.assertEqual(stats["cycles"], 0)
+            self.assertEqual(stats["proposals"], 0)
 
     def test_recovery_marks_orphaned_cycles_and_records_event(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
             store.initialize()
             cycle_id = store.start_cycle()
-
             recovered = store.recover_interrupted_cycles()
-
             self.assertEqual(recovered, 1)
             cycle = store.recent_cycles()[0]
             self.assertEqual(cycle["id"], cycle_id)
@@ -39,10 +55,53 @@ class StoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
             store.initialize()
-
             self.assertEqual(store.recover_interrupted_cycles(), 0)
             self.assertEqual(store.recover_interrupted_cycles(), 0)
             self.assertEqual(store.status()["events"], 1)
+
+    def test_cycle_cannot_be_finished_twice_or_with_unknown_status(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            cycle_id = store.start_cycle()
+            store.finish_cycle(
+                cycle_id, status="completed", baseline_score=1.0,
+                candidate_score=2.0, accepted=True, summary="done",
+            )
+            with self.assertRaises(ValueError):
+                store.finish_cycle(
+                    cycle_id, status="completed", baseline_score=1.0,
+                    candidate_score=2.0, accepted=True, summary="duplicate",
+                )
+            with self.assertRaises(ValueError):
+                store.finish_cycle(
+                    999, status="unknown", baseline_score=None,
+                    candidate_score=None, accepted=False, summary="invalid",
+                )
+
+    def test_proposal_is_persisted_and_duplicate_submission_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            first, created_first = store.save_proposal(proposal())
+            second, created_second = store.save_proposal(proposal())
+            self.assertTrue(created_first)
+            self.assertFalse(created_second)
+            self.assertEqual(first["proposal_id"], second["proposal_id"])
+            self.assertEqual(first["status"], "received")
+            self.assertEqual(store.status()["proposals"], 1)
+            self.assertEqual(store.status()["events"], 2)
+            self.assertEqual(store.get_proposal(first["proposal_id"])["payload"]["title"],
+                             "Proposal persistence")
+            self.assertEqual(len(store.recent_proposals()), 1)
+
+    def test_proposal_limit_is_validated(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            for limit in (0, 101, True, 1.5):
+                with self.subTest(limit=limit), self.assertRaises(ValueError):
+                    store.recent_proposals(limit)
 
 
 if __name__ == "__main__":
