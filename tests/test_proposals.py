@@ -82,6 +82,12 @@ class ProposalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_proposal_json(json.dumps(payload))
 
+    def test_rejects_invalid_unicode_surrogates(self):
+        payload = valid_payload()
+        payload["title"] = "\\ud800"
+        with self.assertRaises(ValueError):
+            parse_proposal_json(json.dumps(payload))
+
     def test_scope_catalog_is_explicit(self):
         self.assertEqual(
             ALLOWED_SCOPES,
