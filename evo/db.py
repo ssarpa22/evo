@@ -169,23 +169,32 @@ class Store:
                     )
                     """
                 )
-                connection.executescript(
+                connection.execute(
                     """
                     CREATE TRIGGER proposal_reviews_no_update
                     BEFORE UPDATE ON proposal_reviews
-                    BEGIN SELECT RAISE(ABORT, 'proposal reviews are immutable'); END;
-
+                    BEGIN SELECT RAISE(ABORT, 'proposal reviews are immutable'); END
+                    """
+                )
+                connection.execute(
+                    """
                     CREATE TRIGGER proposal_reviews_no_delete
                     BEFORE DELETE ON proposal_reviews
-                    BEGIN SELECT RAISE(ABORT, 'proposal reviews are immutable'); END;
-
+                    BEGIN SELECT RAISE(ABORT, 'proposal reviews are immutable'); END
+                    """
+                )
+                connection.execute(
+                    """
                     CREATE TRIGGER proposal_decisions_no_update
                     BEFORE UPDATE ON proposal_decisions
-                    BEGIN SELECT RAISE(ABORT, 'proposal decisions are immutable'); END;
-
+                    BEGIN SELECT RAISE(ABORT, 'proposal decisions are immutable'); END
+                    """
+                )
+                connection.execute(
+                    """
                     CREATE TRIGGER proposal_decisions_no_delete
                     BEFORE DELETE ON proposal_decisions
-                    BEGIN SELECT RAISE(ABORT, 'proposal decisions are immutable'); END;
+                    BEGIN SELECT RAISE(ABORT, 'proposal decisions are immutable'); END
                     """
                 )
                 connection.execute("PRAGMA user_version = 2")
