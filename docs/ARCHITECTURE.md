@@ -23,7 +23,7 @@ La validación estructural no demuestra que una idea sea cierta, útil o segura.
 
 SQLite almacena ciclos, experimentos, eventos, settings, propuestas, snapshots de evaluación, decisiones humanas y borradores de planes. Las migraciones v1→v2→v3 agregan las tablas de historial y `experiment_plans` sin reemplazar los datos existentes. Una evaluación se identifica por propuesta, huella de contenido y versión de rúbrica; repetirla con la misma identidad es idempotente. Las decisiones son append-only, requieren una revisión previa y quedan vinculadas al snapshot usado.
 
-Triggers SQLite rechazan UPDATE y DELETE sobre revisiones, decisiones y planes. Cada nueva revisión y decisión genera un evento en la misma transacción. Esto protege frente a operaciones normales de la aplicación, no frente a manipulación directa del archivo SQLite. Backup y restauración siguen pendientes.
+Triggers SQLite rechazan UPDATE y DELETE sobre revisiones, decisiones y planes. Cada nueva revisión y decisión genera un evento en la misma transacción. Un borrador de experimento exige que la decisión humana más reciente sea `accept` y que apunte a la revisión más reciente. Se guarda en `experiment_plans` como registro inmutable vinculado a propuesta, huella, revisión y decisión. Esto protege frente a operaciones normales de la aplicación, no frente a manipulación directa del archivo SQLite. Backup y restauración siguen pendientes.
 
 ### 2.4 Orquestador
 
@@ -94,7 +94,7 @@ Integración controlada + rollback
 
 Ciclos: `running`, `completed`, `failed`, `interrupted`.
 
-Propuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística puede consultarse sin persistir o guardarse como snapshot inmutable. Las decisiones humanas (`accept`, `reject`, `revise`) se registran como historial, no como cambios de estado. No hay transiciones automáticas ni ejecución.
+Planes: el generador determinista conserva hipótesis, alcance, validaciones y riesgos, y deja métricas, baseline, umbrales y presupuestos por completar. `execution_authorized` permanece en `false`; no existe ejecución ni workspace de laboratorio.\n\nPropuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística puede consultarse sin persistir o guardarse como snapshot inmutable. Las decisiones humanas (`accept`, `reject`, `revise`) se registran como historial, no como cambios de estado. No hay transiciones automáticas ni ejecución.
 
 ## 6. Seguridad
 
