@@ -40,12 +40,12 @@ El valor del primer prototipo es validar el andamiaje de experimentación antes 
 Desde la carpeta del repositorio:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -m evo init
-.\\.venv\\Scripts\\python.exe -m evo doctor
-.\\.venv\\Scripts\\python.exe -m unittest discover -v
-.\\.venv\\Scripts\\python.exe -m evo cycle --count 2
-.\\.venv\\Scripts\\python.exe -m evo status
-.\\.venv\\Scripts\\python.exe -m evo history
+.\.venv\Scripts\python.exe -m evo init
+.\.venv\Scripts\python.exe -m evo doctor
+.\.venv\Scripts\python.exe -m unittest discover -v
+.\.venv\Scripts\python.exe -m evo cycle --count 2
+.\.venv\Scripts\python.exe -m evo status
+.\.venv\Scripts\python.exe -m evo history
 ```
 
 Se espera que el primer ciclo encuentre una política con mejor puntuación que la inicial y la guarde. Al repetir el ciclo, si ya no hay una candidata superior, EVO debe informar `NO CHANGE` y mantener la política activa. Esto es deliberado: no cambiar también es una decisión correcta cuando ninguna alternativa demuestra una mejora.
