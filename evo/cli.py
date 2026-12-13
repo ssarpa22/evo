@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_show.add_argument("workflow_id")
     workflow_transition = workflow_commands.add_parser("transition", help="Append a governed workflow transition.")
     workflow_transition.add_argument("workflow_id")
-    workflow_transition.add_argument("target", choices=("reviewed", "accepted", "planned", "approved", "completed", "rejected", "blocked"))
+    workflow_transition.add_argument("target", choices=("planned", "approved", "completed", "blocked"))
     workflow_transition.add_argument("--actor", required=True)
     workflow_transition.add_argument("--rationale", required=True)
     workflow_transition.add_argument("--human-approval", action="store_true")
@@ -353,7 +353,7 @@ def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
         if args.workflow_command == "export":
             payload = repository.export(args.workflow_id)
             args.file.parent.mkdir(parents=True, exist_ok=True)
-            args.file.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            args.file.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             print(f"Verified workflow exported: {args.file}")
             return 0
         if args.workflow_command == "import":
