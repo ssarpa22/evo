@@ -27,7 +27,7 @@
 | Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
 | Generar propuestas con Ollama | Pendiente |
 | Triage determinista y explicable de propuestas | Implementado en esta rama; heurístico |
-| Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |
+| Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |\n| Borradores de planes experimentales con aceptación humana previa | Implementado en esta rama; SQLite v3; no ejecutables |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
@@ -87,7 +87,7 @@ Registrar una decisión humana (requiere una evaluación persistida):
 .\.venv\Scripts\python.exe -m evo proposal decisions ID_DE_PROPUESTA
 ```
 
-Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa únicamente que una persona considera que puede pasar a diseño de experimento; no ejecuta ni integra cambios. Los snapshots y decisiones se conservan como registros inmutables.
+Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa únicamente que una persona considera que puede pasar a diseño de experimento; no ejecuta ni integra cambios. Los snapshots y decisiones se conservan como registros inmutables.\n\nCrear y consultar un borrador de experimento (solo después de la decisión humana `accept`):\n\n```powershell\n.\\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA\n.\\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA\n```\n\nEl plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
 
 ## Recuperar ciclos interrumpidos
 
