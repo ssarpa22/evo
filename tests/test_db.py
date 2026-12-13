@@ -302,6 +302,44 @@ class StoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "latest human decision must be accept"):
                 store.create_experiment_plan(proposal_id, plan)
 
+    def test_experiment_plan_rejects_stale_review_and_execution_authorization(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            proposal_id = saved["proposal_id"]
+            first_review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.0", "score": 75}
+            )
+            decision = store.record_proposal_decision(
+                proposal_id, decision="accept", actor="human", rationale="Ready."
+            )
+            newer_review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.1", "score": 80}
+            )
+            stale_plan = {
+                "proposal_id": proposal_id,
+                "proposal_fingerprint": saved["fingerprint"],
+                "review_id": first_review["id"],
+                "decision_id": decision["id"],
+                "status": "draft",
+                "execution_authorized": False,
+            }
+            with self.assertRaisesRegex(ValueError, "latest review"):
+                store.create_experiment_plan(proposal_id, stale_plan)
+
+            newer_decision = store.record_proposal_decision(
+                proposal_id, decision="accept", actor="human", rationale="New review checked."
+            )
+            unsafe_plan = {
+                **stale_plan,
+                "review_id": newer_review["id"],
+                "decision_id": newer_decision["id"],
+                "execution_authorized": True,
+            }
+            with self.assertRaisesRegex(ValueError, "must not authorize execution"):
+                store.create_experiment_plan(proposal_id, unsafe_plan)
+
     def test_schema_v2_migrates_to_v3_without_losing_review_history(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
