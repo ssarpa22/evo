@@ -145,7 +145,7 @@ class WorkflowRepository:
             connection.execute(
                 """INSERT INTO research_workflows
                    (workflow_id,proposal_id,proposal_fingerprint,review_id,decision_id,plan_id,state,created_at,updated_at)
-                   VALUES (?,?,?,?,?,?,'received',?,?)""",
+                   VALUES (?,?,?,?,?,?,'planned',?,?)""",
                 (workflow_id, proposal_id, proposal["fingerprint"], decision["review_id"], decision["id"], plan["id"], now, now)
             )
             return self._record(connection, workflow_id), True
@@ -165,7 +165,7 @@ class WorkflowRepository:
 
     @staticmethod
     def _verify_record(record: dict[str, Any]) -> bool:
-        state = "received"
+        state = "planned"
         previous = GENESIS
         for expected, event in enumerate(record["events"], 1):
             body = {
@@ -300,7 +300,7 @@ class WorkflowRepository:
                    (workflow_id,proposal_id,proposal_fingerprint,review_id,decision_id,plan_id,state,created_at,updated_at)
                    VALUES (?,?,?,?,?,?,?,?,?)""",
                 (record["workflow_id"], record["proposal_id"], record["proposal_fingerprint"],
-                 record["review_id"], record["decision_id"], record["plan_id"], "received",
+                 record["review_id"], record["decision_id"], record["plan_id"], "planned",
                  record["created_at"], record["created_at"])
             )
             for event in record["events"]:
