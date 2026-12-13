@@ -1,6 +1,7 @@
 import json
 import shutil
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -225,12 +226,13 @@ class PersistentWorkflowTests(unittest.TestCase):
 
             destination_path = Path(directory) / "destination.sqlite3"
             shutil.copy2(source_path, destination_path)
-            with sqlite3.connect(destination_path) as connection:
+            with closing(sqlite3.connect(destination_path)) as connection:
                 connection.execute("DROP TRIGGER research_workflow_events_no_update")
                 connection.execute("DROP TRIGGER research_workflow_events_no_delete")
                 connection.execute("DROP TABLE research_workflow_events")
                 connection.execute("DROP TABLE research_workflows")
                 connection.execute("DROP TABLE evo_workflow_meta")
+                connection.commit()
 
             destination = WorkflowRepository(destination_path)
             imported, created = destination.import_record(exported)
