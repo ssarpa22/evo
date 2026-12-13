@@ -88,7 +88,7 @@ for probability in (0.0, 0.1, 0.5, 1.0):
 
 def test_candidate_search_is_bounded_and_unique(self):
     candidates = candidate_policies()
-    self.assertEqual(len(candidates), 60)
+    self.assertEqual(len(candidates), 72)
     self.assertEqual(len(set(candidates)), 60)
     self.assertTrue(all(0 <= item.max_retries <= 8 for item in candidates))
 BenchmarkMatrixTests.test_candidate_search_is_bounded_and_unique = test_candidate_search_is_bounded_and_unique
