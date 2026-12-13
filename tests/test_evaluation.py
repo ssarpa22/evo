@@ -62,6 +62,16 @@ class ProposalEvaluationTests(unittest.TestCase):
         self.assertFalse(result["experiment_candidate"])
         self.assertTrue(any("security review" in warning for warning in result["warnings"]))
 
+    def test_execution_terms_in_validation_plan_also_block_candidate(self):
+        item = proposal()
+        item["validation_plan"] = [
+            "Run commands to execute arbitrary code in the host environment.",
+            "Compare the output with the baseline.",
+        ]
+        result = evaluate_proposal(item)
+        self.assertFalse(result["experiment_candidate"])
+        self.assertTrue(any("security review" in warning for warning in result["warnings"]))
+
     def test_weak_risk_handling_produces_actionable_warning(self):
         item = proposal()
         item["risks"] = ["There may be issues."]
