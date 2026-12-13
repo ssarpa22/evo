@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 1.1."""
+"""Read-only release-readiness checks for EVO 1.3."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -14,13 +14,12 @@ from .db import Store
 from .proposals import parse_proposal_json
 from .workflow_repository import WorkflowRepository
 from .measurement import MeasurementManifest, MeasurementRegistry, summarize_measurements
-from .lab import LabRequest
 from .worker_runner import run_in_worker
 import json
 
 
 def run_release_check() -> dict[str, Any]:
-    """Run lightweight local contract checks without executing an experiment."""
+    """Run lightweight local contract checks, including a bounded fixed-operation probe."""
     checks: list[dict[str, Any]] = []
 
     def record(name: str, passed: bool, detail: str) -> None:
