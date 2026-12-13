@@ -84,7 +84,7 @@ class ProposalTests(unittest.TestCase):
 
     def test_rejects_invalid_unicode_surrogates(self):
         payload = valid_payload()
-        payload["title"] = "\\ud800"
+        payload["title"] = "\ud800"
         with self.assertRaises(ValueError):
             parse_proposal_json(json.dumps(payload))
 
