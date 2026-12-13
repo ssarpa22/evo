@@ -28,7 +28,7 @@
 - [x] Rechazar finalización duplicada de ciclos.
 - [x] Compartir lock de sistema operativo entre ciclo y recuperación.
 - [x] Añadir tests de rollback y exclusión mutua.
-- [x] CI Windows/Linux y Python 3.12/3.13 aprobada: 40 tests en cada entorno.
+- [x] CI Windows/Linux y Python 3.12/3.13 aprobada: 41 tests en cada entorno.
 - [ ] Prueba local completa aprobada.
 
 ## Fase 2 — Contrato y memoria de propuestas (esta rama)
