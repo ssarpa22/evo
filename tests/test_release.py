@@ -8,9 +8,9 @@ class ReleaseReadinessTests(unittest.TestCase):
     def test_release_check_passes_all_local_contracts(self):
         result = run_release_check()
         self.assertTrue(result["ready"], result["checks"])
-        self.assertEqual(result["release_version"], "1.1.0")
+        self.assertEqual(result["release_version"], "1.2.0")
         self.assertEqual(result["checks_passed"], result["checks_total"])
-        self.assertGreaterEqual(result["checks_total"], 6)
+        self.assertGreaterEqual(result["checks_total"], 7
 
     def test_release_check_does_not_run_benchmark(self):
         with patch("evo.lab.optimize_policy", side_effect=AssertionError("must not execute")):
