@@ -95,6 +95,40 @@ class StoreTests(unittest.TestCase):
                              "Proposal persistence")
             self.assertEqual(len(store.recent_proposals()), 1)
 
+    def test_cycle_completion_rolls_back_all_writes_on_audit_failure(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            cycle_id = store.start_cycle()
+            with store.connection() as connection:
+                connection.execute(
+                    """
+                    CREATE TRIGGER fail_cycle_audit
+                    BEFORE INSERT ON events
+                    WHEN NEW.event_type = 'cycle_completed'
+                    BEGIN SELECT RAISE(ABORT, 'forced audit failure'); END
+                    """
+                )
+
+            with self.assertRaises(Exception):
+                store.complete_experiment_cycle(
+                    cycle_id,
+                    name="atomicity_test",
+                    baseline={"value": 1},
+                    candidate={"value": 2},
+                    metrics={"score": 2.0},
+                    accepted=True,
+                    baseline_score=1.0,
+                    candidate_score=2.0,
+                    summary="should roll back",
+                    setting_key="active",
+                    setting_value={"value": 2},
+                )
+
+            self.assertEqual(store.recent_experiments(), [])
+            self.assertIsNone(store.get_setting("active"))
+            self.assertEqual(store.recent_cycles()[0]["status"], "running")
+
     def test_proposal_limit_is_validated(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
