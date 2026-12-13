@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from evo.knowledge import EvidenceLedger, GENESIS
@@ -32,7 +33,7 @@ class EvidenceLedgerTests(unittest.TestCase):
 
     def test_update_and_delete_are_blocked(self):
         self.ledger.append(source="test", payload={"n": 1})
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             with self.assertRaises(sqlite3.IntegrityError):
                 connection.execute("UPDATE evidence_records SET source='tampered'")
             with self.assertRaises(sqlite3.IntegrityError):
@@ -40,9 +41,10 @@ class EvidenceLedgerTests(unittest.TestCase):
 
     def test_detects_payload_tampering_if_triggers_are_removed(self):
         self.ledger.append(source="test", payload={"n": 1})
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             connection.execute("DROP TRIGGER evidence_no_update")
             connection.execute("UPDATE evidence_records SET payload_json='{}'")
+            connection.commit()
         result = self.ledger.verify()
         self.assertFalse(result["valid"])
         self.assertEqual(result["failed_sequence"], 1)
