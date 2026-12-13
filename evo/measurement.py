@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from statistics import median
 from typing import Iterable, Literal
@@ -152,9 +153,18 @@ class MeasurementRegistry:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    @contextmanager
+    def _session(self):
+        connection = self._connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with self._session() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS measurement_manifests (
                     fingerprint TEXT PRIMARY KEY,
@@ -187,7 +197,7 @@ class MeasurementRegistry:
         if not isinstance(manifest, MeasurementManifest):
             raise TypeError("manifest must be a MeasurementManifest")
         payload = _canonical(manifest.to_dict())
-        with self._connect() as db:
+        with self._session() as db:
             existing = db.execute(
                 "SELECT role, payload FROM measurement_manifests WHERE fingerprint=?",
                 (manifest.fingerprint,),
@@ -206,7 +216,7 @@ class MeasurementRegistry:
         """Authorize one evaluation attempt; repeated or exploratory use is rejected."""
         _text(manifest_fingerprint, "manifest_fingerprint", 64)
         _text(experiment_id, "experiment_id", 128)
-        with self._connect() as db:
+        with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             manifest = db.execute(
                 "SELECT role, payload FROM measurement_manifests WHERE fingerprint=?",
@@ -231,7 +241,7 @@ class MeasurementRegistry:
     def list_manifests(self, role: Role | None = None) -> list[dict[str, object]]:
         if role is not None and role not in ("exploratory", "holdout"):
             raise ValueError("invalid role")
-        with self._connect() as db:
+        with self._session() as db:
             if role is None:
                 rows = db.execute(
                     "SELECT fingerprint, role, payload, created_at FROM measurement_manifests ORDER BY created_at, fingerprint"
