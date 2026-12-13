@@ -145,6 +145,10 @@ EVO 1.2 incorpora manifiestos inmutables de benchmark y una registry SQLite para
 
 La registry permite reclamar un holdout una sola vez por dataset y rechaza el uso de manifiestos exploratorios como evidencia de aceptación. También ofrece resúmenes pareados descriptivos con mediana, cuartiles, MAD y wins/losses/ties. No calcula significancia estadística ni demuestra causalidad. Las huellas son aportadas por quien llama a la API; la registry no almacena los datasets ni es una barrera de seguridad frente a acceso directo a SQLite. Ver [protocolo de medición](docs/MEASUREMENT-PROTOCOL.md) y [EVO 1.2](docs/releases/EVO-1.2.md).
 
+## Worker en proceso separado (EVO 1.3)
+
+El benchmark interno allowlisted puede ejecutarse mediante `run_in_worker()` en un proceso Python hijo. El padre usa un comando fijo sin shell, envía JSON por stdin, limita el entorno heredado, valida la respuesta y aplica un timeout real de pared. No ejecuta código de propuestas. **No es un sandbox del sistema operativo**: todavía no deshabilita red ni aplica cuotas de memoria/CPU o permisos de filesystem. Ver [worker acotado](docs/BOUNDED-WORKER.md).
+
 ## Recuperar ciclos interrumpidos
 
 Si EVO se cerró abruptamente, puede quedar un ciclo en estado `running`. Ejecutar:
