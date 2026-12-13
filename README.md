@@ -12,7 +12,9 @@
 
 **Integrado en `main` (EVO 0.2):** contrato JSON estricto, recepción idempotente de propuestas, CLI `proposal add/list/show`, finalización transaccional, lock compartido con recuperación y CI Windows/Linux con Python 3.12/3.13. PR #7 validado localmente con 41 tests y CI aprobada en los cuatro entornos.
 
-**Rama de lanzamiento EVO 1.0.0 (PR #10–#14, todavía sin integrar en `main`):** suma un runner con operación interna allowlisted (no ejecuta código de propuestas), evaluación de evidencia pareada, memoria local append-only con cadena SHA-256, flujo de trabajo con aprobación humana obligatoria y chequeo de release de solo lectura. El paquete se versiona como 1.0.0. Los PR están apilados y deben integrarse en orden. La suite completa de 269 tests pasó en Windows/Linux con Python 3.12/3.13. La ejecución de código arbitrario y el aislamiento real a nivel de sistema operativo siguen pendientes y bloqueados por diseño.
+**EVO 1.0.0 integrado en `main`:** runner interno allowlisted (no ejecuta código de propuestas), evaluación de evidencia pareada, memoria append-only con cadena SHA-256, flujo gobernado y chequeo de release. La suite reportada localmente pasó con 269 tests y el chequeo de release con 6/6 controles. La ejecución de código arbitrario y el aislamiento real a nivel de sistema operativo siguen pendientes y bloqueados por diseño.
+
+**EVO 1.1 en desarrollo:** conecta cada propuesta aceptada con sus revisiones, decisión humana y plan mediante un workflow persistente SQLite; registra transiciones en una cadena de hashes, permite verificar y exportar/importar snapshots. No inicia tareas en segundo plano ni ejecuta cambios.
 
 ## Qué puede hacer hoy
 
