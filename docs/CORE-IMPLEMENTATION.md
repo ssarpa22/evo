@@ -1,7 +1,8 @@
 # Implementación del núcleo EVO v0.1
 
-**Rama:** `feat/evo-core-v0.1`  
-**Estado:** código inicial publicado; falta ejecutar la batería en la notebook y revisar los resultados de CI.
+**Rama base:** `feat/evo-core-v0.1`  
+**Estado base:** ejecutado localmente en Windows 10 22H2 con Python 3.12.10. La suite base tuvo 6 tests aprobados.  
+**Prueba siguiente:** [ChatGPT Assisted Trial](CHATGPT-ASSISTED-TRIAL.md), en una rama separada.
 
 ## Qué hace esta versión
 
@@ -17,13 +18,23 @@ El núcleo se implementó con la biblioteca estándar de Python:
 - Pruebas unitarias con `unittest`, sin dependencias externas.
 - Workflow de CI para ejecutar los tests en Windows y Python 3.12.
 
+## Validación local de la versión base
+
+El usuario ejecutó en su notebook:
+
+- Inicialización de EVO y creación de SQLite.
+- Diagnóstico del entorno.
+- Suite base: **6 tests aprobados**.
+- Dos ciclos: el primero aceptó una política mejor en el benchmark sintético; el segundo informó `NO CHANGE`.
+- Consulta de estado e historial.
+
+El diagnóstico indicó que el comando Ollama no estaba disponible en PATH y que el servidor local no respondía. La integración de generación todavía no existe.
+
 ## Qué demuestra y qué no demuestra
 
-El experimento de reintentos sirve para validar el mecanismo completo de optimización: hay una configuración inicial, una colección fija de escenarios sintéticos, parámetros candidatos, una función de puntuación, una decisión y memoria persistente.
+El experimento de reintentos valida una configuración inicial, escenarios sintéticos fijos, parámetros candidatos, una función de puntuación, una decisión y memoria persistente.
 
 **No demuestra que un LLM se haya vuelto más inteligente.** Tampoco demuestra que la política elegida sea adecuada para producción. Solo prueba que EVO puede encontrar y conservar una configuración mejor bajo el objetivo matemático y los escenarios definidos.
-
-El valor del primer prototipo es validar el andamiaje de experimentación antes de permitir que un modelo proponga cambios de código.
 
 ## Seguridad y límites
 
@@ -33,7 +44,7 @@ El valor del primer prototipo es validar el andamiaje de experimentación antes 
 - La comparación es determinista y reproducible.
 - El endpoint Ollama consultado es `127.0.0.1`; no se expone el servicio a la red.
 - El núcleo funciona aunque Ollama no esté instalado o encendido.
-- Los tests deben pasar antes de considerar estable esta versión.
+- Las propuestas externas no deben ejecutarse ni aceptarse sin validación independiente.
 
 ## Prueba manual en Windows
 
@@ -48,12 +59,12 @@ Desde la carpeta del repositorio:
 .\.venv\Scripts\python.exe -m evo history
 ```
 
-Se espera que el primer ciclo encuentre una política con mejor puntuación que la inicial y la guarde. Al repetir el ciclo, si ya no hay una candidata superior, EVO debe informar `NO CHANGE` y mantener la política activa. Esto es deliberado: no cambiar también es una decisión correcta cuando ninguna alternativa demuestra una mejora.
+La primera ejecución del benchmark debe encontrar una política mejor que la inicial. En la siguiente ejecución, si no existe una candidata superior, EVO debe informar `NO CHANGE` y mantener la política activa. No cambiar también es una decisión correcta cuando ninguna alternativa demuestra una mejora.
 
 ## Siguiente trabajo
 
-1. Ejecutar tests y comandos en la notebook y registrar resultados reales.
-2. Añadir pruebas para fallos de almacenamiento y ciclos interrumpidos.
-3. Incorporar una interfaz de modelo local que solo proponga hipótesis estructuradas.
-4. Crear laboratorio aislado para cambios de código, con tests y rollback.
-5. Recién después, ampliar los permisos del motor de experimentos.
+1. Validar la primera propuesta asistida por ChatGPT y su suite ampliada.
+2. Añadir un contrato de propuesta JSON y un generador mock.
+3. Incorporar un adaptador de generación local desacoplado.
+4. Crear un laboratorio aislado para cambios de código, con tests y rollback.
+5. Recién después, ampliar permisos de experimentación bajo aprobación humana.
