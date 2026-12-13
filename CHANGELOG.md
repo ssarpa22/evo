@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-12-13
+
+- Added immutable measurement protocol manifests with canonical SHA-256 fingerprints.
+- Added a SQLite registry separating exploratory and holdout datasets with single-use holdout claims.
+- Added robust paired descriptive summaries and strict sample/value validation.
+- Documented holdout hygiene and the limits of caller-supplied fingerprints.
+
+
 ## 1.1.0 — 2026-12-13
 
 - Connected accepted proposal, immutable review, human decision, and non-executable plan records to persistent SQLite research workflows.
