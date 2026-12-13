@@ -145,6 +145,237 @@ class StoreTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "newer than this EVO build"):
                 store.initialize()
 
+    def test_review_snapshot_is_idempotent_and_immutable(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            result = {"rubric_version": "1.0", "score": 61, "warnings": ["risk"]}
+            first, created_first = store.record_proposal_review(saved["proposal_id"], result)
+            second, created_second = store.record_proposal_review(saved["proposal_id"], result)
+            self.assertTrue(created_first)
+            self.assertFalse(created_second)
+            self.assertEqual(first["id"], second["id"])
+            self.assertEqual(first["result"], result)
+            self.assertEqual(len(store.proposal_reviews(saved["proposal_id"])), 1)
+            with store.connection() as connection:
+                with self.assertRaisesRegex(Exception, "immutable"):
+                    connection.execute(
+                        "UPDATE proposal_reviews SET result_json = '{}' WHERE id = ?",
+                        (first["id"],),
+                    )
+                with self.assertRaisesRegex(Exception, "immutable"):
+                    connection.execute(
+                        "DELETE FROM proposal_reviews WHERE id = ?", (first["id"],)
+                    )
+
+    def test_decisions_are_append_only_and_require_a_review(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            proposal_id = saved["proposal_id"]
+            with self.assertRaisesRegex(ValueError, "must be reviewed"):
+                store.record_proposal_decision(
+                    proposal_id, decision="accept", actor="human", rationale="Looks good."
+                )
+            review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.0", "score": 75}
+            )
+            first = store.record_proposal_decision(
+                proposal_id, decision="revise", actor="human", rationale="Add rollback evidence."
+            )
+            second = store.record_proposal_decision(
+                proposal_id, decision="accept", actor="human", rationale="Revision verified."
+            )
+            self.assertEqual(first["review_id"], review["id"])
+            self.assertNotEqual(first["id"], second["id"])
+            self.assertEqual(
+                [item["decision"] for item in store.proposal_decisions(proposal_id)],
+                ["accept", "revise"],
+            )
+            with store.connection() as connection:
+                with self.assertRaisesRegex(Exception, "immutable"):
+                    connection.execute(
+                        "UPDATE proposal_decisions SET rationale = 'changed' WHERE id = ?",
+                        (first["id"],),
+                    )
+                with self.assertRaisesRegex(Exception, "immutable"):
+                    connection.execute(
+                        "DELETE FROM proposal_decisions WHERE id = ?", (first["id"],)
+                    )
+
+    def test_schema_v1_migrates_to_v3_without_losing_proposals(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            with store.connection() as connection:
+                connection.execute("DROP TRIGGER experiment_plans_no_update")
+                connection.execute("DROP TRIGGER experiment_plans_no_delete")
+                connection.execute("DROP TABLE experiment_plans")
+                connection.execute("DROP TRIGGER proposal_reviews_no_update")
+                connection.execute("DROP TRIGGER proposal_reviews_no_delete")
+                connection.execute("DROP TRIGGER proposal_decisions_no_update")
+                connection.execute("DROP TRIGGER proposal_decisions_no_delete")
+                connection.execute("DROP TABLE proposal_decisions")
+                connection.execute("DROP TABLE proposal_reviews")
+                connection.execute("PRAGMA user_version = 1")
+            store.initialize()
+            self.assertEqual(store.get_proposal(saved["proposal_id"])["title"], "Proposal persistence")
+            with store.connection() as connection:
+                self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+                self.assertIsNotNone(
+                    connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'proposal_reviews'"
+                    ).fetchone()
+                )
+
+    def test_decision_fields_are_validated(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            store.record_proposal_review(
+                saved["proposal_id"], {"rubric_version": "1.0", "score": 50}
+            )
+            for kwargs in (
+                {"decision": "maybe", "actor": "human", "rationale": "No"},
+                {"decision": "accept", "actor": " ", "rationale": "No"},
+                {"decision": "accept", "actor": "human", "rationale": " "},
+            ):
+                with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                    store.record_proposal_decision(saved["proposal_id"], **kwargs)
+
+    def test_experiment_plan_requires_acceptance_and_is_immutable(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            proposal_id = saved["proposal_id"]
+            review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.0", "score": 75}
+            )
+            decision = store.record_proposal_decision(
+                proposal_id, decision="accept", actor="human", rationale="Ready for design."
+            )
+            plan = {
+                "proposal_id": proposal_id,
+                "proposal_fingerprint": saved["fingerprint"],
+                "review_id": review["id"],
+                "decision_id": decision["id"],
+                "plan_version": "1.0",
+                "status": "draft",
+                "execution_authorized": False,
+                "measurement": {"baseline": None, "success_threshold": None},
+            }
+            first, created_first = store.create_experiment_plan(proposal_id, plan)
+            second, created_second = store.create_experiment_plan(proposal_id, plan)
+            self.assertTrue(created_first)
+            self.assertFalse(created_second)
+            self.assertEqual(first["id"], second["id"])
+            self.assertFalse(first["plan"]["execution_authorized"])
+            self.assertEqual(len(store.experiment_plans(proposal_id)), 1)
+            revised_plan = {**plan, "plan_version": "1.1", "notes": "Refined planning draft."}
+            revised, revised_created = store.create_experiment_plan(proposal_id, revised_plan)
+            self.assertTrue(revised_created)
+            self.assertNotEqual(first["id"], revised["id"])
+            self.assertEqual(
+                [item["plan_version"] for item in store.experiment_plans(proposal_id)],
+                ["1.1", "1.0"],
+            )
+            with store.connection() as connection:
+                with self.assertRaisesRegex(Exception, "immutable"):
+                    connection.execute(
+                        "UPDATE experiment_plans SET plan_json = '{}' WHERE id = ?",
+                        (first["id"],),
+                    )
+                with self.assertRaisesRegex(Exception, "immutable"):
+                    connection.execute(
+                        "DELETE FROM experiment_plans WHERE id = ?", (first["id"],)
+                    )
+            self.assertEqual(store.get_proposal(proposal_id)["status"], "received")
+
+    def test_experiment_plan_rejects_nonaccepted_or_stale_decisions(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            proposal_id = saved["proposal_id"]
+            review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.0", "score": 75}
+            )
+            decision = store.record_proposal_decision(
+                proposal_id, decision="revise", actor="human", rationale="Needs work."
+            )
+            plan = {
+                "proposal_fingerprint": saved["fingerprint"],
+                "review_id": review["id"],
+                "decision_id": decision["id"],
+            }
+            with self.assertRaisesRegex(ValueError, "latest human decision must be accept"):
+                store.create_experiment_plan(proposal_id, plan)
+
+    def test_experiment_plan_rejects_stale_review_and_execution_authorization(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            proposal_id = saved["proposal_id"]
+            first_review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.0", "score": 75}
+            )
+            decision = store.record_proposal_decision(
+                proposal_id, decision="accept", actor="human", rationale="Ready."
+            )
+            newer_review, _ = store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.1", "score": 80}
+            )
+            stale_plan = {
+                "proposal_id": proposal_id,
+                "proposal_fingerprint": saved["fingerprint"],
+                "review_id": first_review["id"],
+                "decision_id": decision["id"],
+                "status": "draft",
+                "execution_authorized": False,
+            }
+            with self.assertRaisesRegex(ValueError, "latest review"):
+                store.create_experiment_plan(proposal_id, stale_plan)
+
+            newer_decision = store.record_proposal_decision(
+                proposal_id, decision="accept", actor="human", rationale="New review checked."
+            )
+            unsafe_plan = {
+                **stale_plan,
+                "review_id": newer_review["id"],
+                "decision_id": newer_decision["id"],
+                "execution_authorized": True,
+            }
+            with self.assertRaisesRegex(ValueError, "must not authorize execution"):
+                store.create_experiment_plan(proposal_id, unsafe_plan)
+
+    def test_schema_v2_migrates_to_v3_without_losing_review_history(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            saved, _ = store.save_proposal(proposal())
+            review, _ = store.record_proposal_review(
+                saved["proposal_id"], {"rubric_version": "1.0", "score": 60}
+            )
+            decision = store.record_proposal_decision(
+                saved["proposal_id"], decision="revise", actor="human", rationale="Keep revising."
+            )
+            with store.connection() as connection:
+                connection.execute("DROP TRIGGER experiment_plans_no_update")
+                connection.execute("DROP TRIGGER experiment_plans_no_delete")
+                connection.execute("DROP TABLE experiment_plans")
+                connection.execute("PRAGMA user_version = 2")
+            store.initialize()
+            self.assertEqual(store.proposal_reviews(saved["proposal_id"])[0]["id"], review["id"])
+            self.assertEqual(store.proposal_decisions(saved["proposal_id"])[0]["id"], decision["id"])
+            with store.connection() as connection:
+                self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+
     def test_proposal_limit_is_validated(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
