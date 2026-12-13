@@ -15,6 +15,9 @@ class EngineTests(unittest.TestCase):
             first = run_optimization_cycle(store)
             self.assertTrue(first["accepted"])
             self.assertGreater(first["improvement"], 0.0)
+            self.assertGreater(first["validation_improvement"], 0.0)
+            self.assertIn("validation_baseline_metrics", first)
+            self.assertIn("validation_candidate_metrics", first)
             self.assertEqual(first["evaluated_candidates"], 72)
 
             active_policy = store.get_setting(ACTIVE_POLICY_KEY)
@@ -22,6 +25,10 @@ class EngineTests(unittest.TestCase):
 
             second = run_optimization_cycle(store)
             self.assertFalse(second["accepted"])
+            self.assertLessEqual(
+                second["validation_improvement"],
+                0.0001,
+            )
             self.assertEqual(store.status()["cycles"], 2)
             self.assertEqual(store.status()["experiments"], 2)
 
