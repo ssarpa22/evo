@@ -64,15 +64,15 @@ git clone https://github.com/ssarpa22/evo.git
 cd evo
 git checkout feat/evo-core-v0.1
 py -3.12 -m venv .venv
-.\\.venv\\Scripts\\python.exe -m evo init
-.\\.venv\\Scripts\\python.exe -m evo doctor
-.\\.venv\\Scripts\\python.exe -m unittest discover -v
-.\\.venv\\Scripts\\python.exe -m evo cycle --count 2
-.\\.venv\\Scripts\\python.exe -m evo status
-.\\.venv\\Scripts\\python.exe -m evo history
+.\.venv\Scripts\python.exe -m evo init
+.\.venv\Scripts\python.exe -m evo doctor
+.\.venv\Scripts\python.exe -m unittest discover -v
+.\.venv\Scripts\python.exe -m evo cycle --count 2
+.\.venv\Scripts\python.exe -m evo status
+.\.venv\Scripts\python.exe -m evo history
 ```
 
-No se necesitan paquetes externos. Los datos quedan en el directorio de datos del usuario (`%LOCALAPPDATA%\\EVO` en Windows), no dentro del repositorio.
+No se necesitan paquetes externos. Los datos quedan en el directorio de datos del usuario (`%LOCALAPPDATA%\EVO` en Windows), no dentro del repositorio.
 
 El primer experimento optimiza una política de reintentos sobre una carga **sintética y determinista**. Esto valida el ciclo de hipótesis, búsqueda acotada, evaluación, persistencia y rechazo de cambios sin darle al modelo permiso para editar o ejecutar código. No es todavía una mejora de la inteligencia del modelo ni una medición de rendimiento en producción.
 
