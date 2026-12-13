@@ -14,7 +14,7 @@
 
 **EVO 1.0.0 integrado en `main`:** runner interno allowlisted (no ejecuta código de propuestas), evaluación de evidencia pareada, memoria append-only con cadena SHA-256, flujo gobernado y chequeo de release. La suite reportada localmente pasó con 269 tests y el chequeo de release con 6/6 controles. La ejecución de código arbitrario y el aislamiento real a nivel de sistema operativo siguen pendientes y bloqueados por diseño.
 
-**EVO 1.1 en desarrollo:** conecta cada propuesta aceptada con sus revisiones, decisión humana y plan mediante un workflow persistente SQLite; registra transiciones en una cadena de hashes, permite verificar y exportar/importar snapshots. No inicia tareas en segundo plano ni ejecuta cambios.
+**Línea EVO 1.1–2.0 en desarrollo, en PRs apilados #15–#19:** workflows persistentes con auditoría hash-chained; manifiestos de medición y holdout de un solo uso; ejecución del benchmark interno en un proceso hijo con timeout; generación opcional de propuestas con Ollama local; y chequeo de release desde CLI. Estas mejoras todavía no están integradas en `main`; deben validarse y fusionarse en orden.
 
 ## Qué puede hacer hoy
 
@@ -27,15 +27,15 @@
 | Recuperar ciclos incompletos | Implementado; manual y con lock de proceso |
 | Validar y almacenar propuestas JSON | Implementado en esta rama |
 | Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
-| Generar propuestas con Ollama | Implementado en 1.4; solo loopback local, requiere revisión humana |
+| Generar propuestas con Ollama | Implementado en 1.4; loopback local, salida inerte y revisión humana obligatoria |
 | Triage determinista y explicable de propuestas | Implementado en esta rama; heurístico |
 | Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |
 | Borradores de planes experimentales con aceptación humana previa | Implementado; SQLite v3; no ejecutables |
-| Runner de experimentos | Implementado; solo una operación interna allowlisted, in-process; no es sandbox |
-| Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |
+| Runner de experimentos | Operación interna allowlisted; puede ejecutarse en proceso hijo con timeout; no es sandbox del SO |
+| Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |\n| Manifiestos de medición con huellas y protocolo | Implementado en 1.2; SQLite y fingerprints SHA-256 |\n| Separación exploratoria/holdout y reclamo único | Implementado en 1.2; guardrail de aplicación, no seguridad de SO |\n| Worker de proceso separado | Implementado en 1.3; timeout real, entorno reducido, operación allowlisted |\n| Generador de propuestas local y mock | Implementado en 1.4; sin autoalmacenamiento ni autoaprobación |\n| Comando de chequeo de release | Implementado en 2.0; `evo release-check` no requiere inicializar la DB |
 | Memoria de evidencia append-only | Implementado; SQLite y cadena SHA-256 verificable, no inviolable |
 | Orquestación con aprobación humana | Implementado; máquina de estados explícita, sin scheduler ni ejecución automática |
-| Chequeo de release 1.1.0 | Implementado; API de solo lectura, no certificación de seguridad |
+| Chequeo de release 2.0.0 | Implementado; API y CLI de contratos locales, no certificación de seguridad |
 | Workflow persistente que enlaza propuesta, revisión, aceptación y plan | Implementado en 1.1; SQLite |
 | Historial de transiciones append-only con cadena SHA-256 | Implementado en 1.1; verificable, no inviolable |
 | Exportar/importar workflows | Implementado en 1.1; requiere los registros fuente locales |
@@ -49,7 +49,7 @@
 2. **Contrato:** EVO valida estructura, tipos, límites y procedencia. El contenido se trata como dato no confiable.
 3. **Memoria:** guarda propuesta, huella, estado y eventos de auditoría.
 4. **Evaluador:** aplica una rúbrica léxica versionada; cada snapshot puede persistirse sin sobrescribir evaluaciones anteriores. No demuestra mérito técnico.
-5. **Laboratorio:** futuro entorno desechable para ejecutar pruebas y comparar una candidata con una línea base.
+5. **Laboratorio:** hoy ejecuta solo el benchmark interno allowlisted en un proceso hijo; el sandbox OS-level para código arbitrario sigue pendiente.
 6. **Control humano:** integración de código, permisos, dependencias, red y acciones externas requieren aprobación.
 
 El generador nunca decide si su propia propuesta se acepta. Ver [Arquitectura](docs/ARCHITECTURE.md), [Contrato de propuestas](docs/PROPOSAL-CONTRACT.md), [Evaluación de propuestas](docs/PROPOSAL-EVALUATION.md) y [Ciclo experimental](docs/EXPERIMENT-LOOP.md).
@@ -163,6 +163,16 @@ Podés generar un borrador sin inicializar la base de datos:
 ```
 
 El proveedor mock funciona offline. Ollama es opcional y solo admite HTTP en loopback numérico; deshabilita proxies y redirects. La salida se valida, pero queda en memoria y no se guarda ni se aprueba automáticamente. Para persistirla, revisala y pasala explícitamente por `proposal add`. Ver [generación local](docs/LOCAL-GENERATION.md).
+
+## EVO 2.0: chequeo de release
+
+Desde cualquier carpeta del repositorio, sin inicializar la base de datos:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo release-check
+```
+
+El comando ejecuta probes locales de contratos, workflow persistente, ledger, medición, worker y generación mock. Devuelve JSON y código de salida 0 solo si todos pasan. No es una auditoría de seguridad ni una certificación de producción.
 
 ## Recuperar ciclos interrumpidos
 
