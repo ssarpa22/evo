@@ -139,6 +139,7 @@ class ProposalCliTests(unittest.TestCase):
                 )
             self.assertEqual(json.loads(decision_history.getvalue())[0]["decision"], "revise")
             self.assertEqual(store.get_proposal(proposal_id)["status"], "received")
+            self.assertEqual(store.status()["experiment_plans"], 1)
 
     def test_decision_command_requires_a_persisted_review(self):
         with tempfile.TemporaryDirectory() as temp_dir:
