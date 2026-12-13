@@ -161,6 +161,56 @@ class ProposalCliTests(unittest.TestCase):
             self.assertEqual(result, 2)
             self.assertIn("must be reviewed", errors.getvalue())
 
+    def test_plan_command_requires_acceptance_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            home = Path(temp_dir) / "home"
+            source = Path(temp_dir) / "proposal.json"
+            source.write_text(json.dumps(valid_payload()), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "init"]), 0)
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "add", "--file", str(source)]), 0
+                )
+            store = Store(home / "evo.sqlite3")
+            proposal_id = store.recent_proposals(1)[0]["proposal_id"]
+
+            errors = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(errors):
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "plan", proposal_id]), 2
+                )
+            self.assertIn("must be reviewed", errors.getvalue())
+
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "proposal", "review", proposal_id]), 0)
+                self.assertEqual(
+                    main([
+                        "--home", str(home), "proposal", "decide", proposal_id, "accept",
+                        "--actor", "human", "--rationale", "Ready for experiment design.",
+                    ]),
+                    0,
+                )
+
+            planned = io.StringIO()
+            with redirect_stdout(planned), redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "proposal", "plan", proposal_id]), 0)
+            plan_record = json.loads(planned.getvalue())
+            self.assertTrue(plan_record["created"])
+            self.assertFalse(plan_record["plan"]["execution_authorized"])
+            self.assertIsNone(plan_record["plan"]["measurement"]["primary_metric"])
+            self.assertGreater(len(plan_record["plan"]["unresolved_requirements"]), 0)
+
+            repeated = io.StringIO()
+            with redirect_stdout(repeated), redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "proposal", "plan", proposal_id]), 0)
+            self.assertFalse(json.loads(repeated.getvalue())["created"])
+
+            plans = io.StringIO()
+            with redirect_stdout(plans):
+                self.assertEqual(main(["--home", str(home), "proposal", "plans", proposal_id]), 0)
+            self.assertEqual(len(json.loads(plans.getvalue())), 1)
+            self.assertEqual(store.get_proposal(proposal_id)["status"], "received")
+
     def test_duplicate_proposal_is_reported_without_extra_record(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             home = Path(temp_dir) / "home"
