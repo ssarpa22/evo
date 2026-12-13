@@ -1,6 +1,7 @@
 """Append-only, hash-chained evidence memory for reproducible research notes."""
 from __future__ import annotations
 
+from contextlib import closing
 import hashlib
 import json
 import sqlite3
@@ -25,8 +26,7 @@ class EvidenceLedger:
 
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self.path, timeout=10) as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
+        with closing(sqlite3.connect(self.path, timeout=10)) as connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS evidence_records (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,6 +50,7 @@ class EvidenceLedger:
                 BEFORE DELETE ON evidence_records
                 BEGIN SELECT RAISE(ABORT, 'evidence records are append-only'); END
             """)
+            connection.commit()
 
     def append(self, *, source: str, payload: dict[str, Any], tags: list[str] | None = None) -> dict[str, Any]:
         if not isinstance(source, str) or not 1 <= len(source.strip()) <= 80:
@@ -70,7 +71,7 @@ class EvidenceLedger:
             raise ValueError("payload exceeds the 32 KiB limit")
 
         self.initialize()
-        with sqlite3.connect(self.path, timeout=10, isolation_level=None) as connection:
+        with closing(sqlite3.connect(self.path, timeout=10, isolation_level=None)) as connection:
             connection.execute("BEGIN IMMEDIATE")
             previous = connection.execute(
                 "SELECT chain_hash FROM evidence_records ORDER BY sequence DESC LIMIT 1"
@@ -80,12 +81,8 @@ class EvidenceLedger:
             created_ns = time.time_ns()
             record_id = str(uuid.uuid4())
             envelope = {
-                "record_id": record_id,
-                "created_ns": created_ns,
-                "source": source.strip(),
-                "tags_json": tags_json,
-                "payload_hash": payload_hash,
-                "previous_hash": previous_hash,
+                "record_id": record_id, "created_ns": created_ns, "source": source.strip(),
+                "tags_json": tags_json, "payload_hash": payload_hash, "previous_hash": previous_hash,
             }
             chain_hash = hashlib.sha256(_canonical(envelope).encode("utf-8")).hexdigest()
             cursor = connection.execute(
@@ -106,7 +103,7 @@ class EvidenceLedger:
         if isinstance(limit, bool) or not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
         self.initialize()
-        with sqlite3.connect(self.path, timeout=10) as connection:
+        with closing(sqlite3.connect(self.path, timeout=10)) as connection:
             rows = connection.execute(
                 """SELECT sequence, record_id, created_ns, source, tags_json, payload_json,
                 payload_hash, previous_hash, chain_hash
@@ -120,7 +117,7 @@ class EvidenceLedger:
 
     def verify(self) -> dict[str, Any]:
         self.initialize()
-        with sqlite3.connect(self.path, timeout=10) as connection:
+        with closing(sqlite3.connect(self.path, timeout=10)) as connection:
             rows = connection.execute(
                 """SELECT sequence, record_id, created_ns, source, tags_json, payload_json,
                 payload_hash, previous_hash, chain_hash
