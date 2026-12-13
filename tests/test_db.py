@@ -59,6 +59,14 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(store.recover_interrupted_cycles(), 0)
             self.assertEqual(store.status()["events"], 1)
 
+    def test_recovery_refuses_to_run_while_exclusive_cycle_lock_is_held(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            store.initialize()
+            with store.exclusive_operation():
+                with self.assertRaisesRegex(RuntimeError, "already active"):
+                    store.recover_interrupted_cycles()
+
     def test_cycle_cannot_be_finished_twice_or_with_unknown_status(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
