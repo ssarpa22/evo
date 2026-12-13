@@ -264,6 +264,7 @@ class StoreTests(unittest.TestCase):
                 "proposal_fingerprint": saved["fingerprint"],
                 "review_id": review["id"],
                 "decision_id": decision["id"],
+                "plan_version": "1.0",
                 "status": "draft",
                 "execution_authorized": False,
                 "measurement": {"baseline": None, "success_threshold": None},
@@ -275,6 +276,14 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(first["id"], second["id"])
             self.assertFalse(first["plan"]["execution_authorized"])
             self.assertEqual(len(store.experiment_plans(proposal_id)), 1)
+            revised_plan = {**plan, "plan_version": "1.1", "notes": "Refined planning draft."}
+            revised, revised_created = store.create_experiment_plan(proposal_id, revised_plan)
+            self.assertTrue(revised_created)
+            self.assertNotEqual(first["id"], revised["id"])
+            self.assertEqual(
+                [item["plan_version"] for item in store.experiment_plans(proposal_id)],
+                ["1.1", "1.0"],
+            )
             with store.connection() as connection:
                 with self.assertRaisesRegex(Exception, "immutable"):
                     connection.execute(
