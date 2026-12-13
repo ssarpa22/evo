@@ -12,6 +12,12 @@ MINIMUM_IMPROVEMENT = 0.0001
 
 
 def run_optimization_cycle(store: Store) -> dict[str, Any]:
+    """Run one cycle exclusively; reject overlapping runs and recovery."""
+    with store.exclusive_operation():
+        return _run_optimization_cycle_locked(store)
+
+
+def _run_optimization_cycle_locked(store: Store) -> dict[str, Any]:
     """Run one bounded experiment and persist its result atomically.
 
     The engine changes only a validated JSON policy setting. It never edits
