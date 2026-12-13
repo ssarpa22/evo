@@ -95,7 +95,8 @@ class OllamaGeneratorTests(unittest.TestCase):
         with patch("evo.generation.build_opener", return_value=opener):
             proposal = provider.generate("Repeated validation creates overhead.")
         self.assertEqual(proposal.created_by, "ollama:qwen2.5:3b")
-        self.assertEqual(set(json.loads(opener.request.data.decode()) .keys()),
+        self.assertEqual(set(proposal.to_payload()), REQUIRED_FIELDS)
+        self.assertEqual(set(json.loads(opener.request.data.decode()).keys()),
                          {"model", "prompt", "stream", "format", "keep_alive", "options"})
         request_data = json.loads(opener.request.data.decode())
         self.assertFalse(request_data["stream"])
