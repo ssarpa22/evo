@@ -61,6 +61,8 @@ Si el entorno virtual ya existe, no hace falta recrearlo. No es necesario activa
 
 Los datos se guardan en `%LOCALAPPDATA%\EVO` en Windows, fuera del repositorio. Para pruebas se recomienda usar `--home` con una carpeta temporal y no tocar la base habitual.
 
+Al actualizar desde una versión anterior, ejecutá `evo init` una vez para aplicar las migraciones SQLite antes de usar los nuevos comandos.
+
 ## Recibir una propuesta
 
 Crear un archivo JSON siguiendo el contrato documentado en [docs/PROPOSAL-CONTRACT.md](docs/PROPOSAL-CONTRACT.md). Luego:
@@ -93,8 +95,8 @@ Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa ú
 Crear y consultar un borrador de experimento (solo después de la decisión humana `accept`):
 
 ```powershell
-.\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA
-.\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA
+.\.venv\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA
+.\.venv\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA
 ```
 
 El plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
