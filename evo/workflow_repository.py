@@ -286,15 +286,23 @@ class WorkflowRepository:
                 """SELECT p.fingerprint, r.id AS review_id, d.id AS decision_id, ep.id AS plan_id,
                           d.decision, ep.plan_json
                    FROM proposals p
-                   JOIN proposal_reviews r ON r.proposal_id=p.proposal_id
-                   JOIN proposal_decisions d ON d.proposal_id=p.proposal_id
-                   JOIN experiment_plans ep ON ep.proposal_id=p.proposal_id
+                   JOIN proposal_reviews r
+                     ON r.proposal_id=p.proposal_id AND r.proposal_fingerprint=p.fingerprint
+                   JOIN proposal_decisions d
+                     ON d.proposal_id=p.proposal_id AND d.proposal_fingerprint=p.fingerprint
+                    AND d.review_id=r.id
+                   JOIN experiment_plans ep
+                     ON ep.proposal_id=p.proposal_id AND ep.proposal_fingerprint=p.fingerprint
+                    AND ep.review_id=r.id AND ep.decision_id=d.id
                    WHERE p.proposal_id=? AND r.id=? AND d.id=? AND ep.id=?""",
                 (record["proposal_id"], record["review_id"], record["decision_id"], record["plan_id"])
             ).fetchone()
             if (refs is None or refs["fingerprint"] != record["proposal_fingerprint"]
                     or refs["decision"] != "accept"):
                 raise ValueError("referenced proposal, review, accepted decision, and plan must exist locally")
+            imported_plan = json.loads(refs["plan_json"])
+            if imported_plan.get("execution_authorized") is not False or imported_plan.get("status") != "draft":
+                raise ValueError("referenced experiment plan must remain a non-executable draft")
             connection.execute(
                 """INSERT INTO research_workflows
                    (workflow_id,proposal_id,proposal_fingerprint,review_id,decision_id,plan_id,state,created_at,updated_at)
