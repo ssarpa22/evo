@@ -62,8 +62,8 @@ Esta rama aborda esos puntos y añade el primer canal real de entrada de hipóte
 
 - El usuario ejecutó localmente 19 tests en main antes de esta rama.
 - El usuario ejecutó la recuperación manual con un ciclo simulado y obtuvo `Recovered cycles: 1`, `Interrupted cycles: 1`.
-- Los cambios de esta rama aún no tienen evidencia local del usuario ni resultado final de CI en el momento de escribir esta auditoría.
-- No afirmar 33 tests aprobados hasta que la matriz CI y la prueba local finalicen.
+- CI de esta rama aprobada: 40 tests en cada combinación de Windows/Linux y Python 3.12/3.13.
+- La validación local del usuario en Windows sigue pendiente; no confundir CI remota con ejecución en su notebook.
 
 ## Riesgos pendientes
 
