@@ -85,7 +85,13 @@ def summarize_measurements(
 
     def values(source: Iterable[float], label: str) -> list[float]:
         try:
-            result = [float(item) for item in source]
+            raw = list(source)
+        except TypeError as exc:
+            raise ValueError(f"{label} must be an iterable of numeric values") from exc
+        if any(isinstance(item, bool) or not isinstance(item, (int, float)) for item in raw):
+            raise ValueError(f"{label} must contain numeric values, not booleans or strings")
+        try:
+            result = [float(item) for item in raw]
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"{label} must contain numeric values") from exc
         if len(result) < minimum_samples:
