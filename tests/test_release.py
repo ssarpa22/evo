@@ -10,7 +10,7 @@ class ReleaseReadinessTests(unittest.TestCase):
         self.assertTrue(result["ready"], result["checks"])
         self.assertEqual(result["release_version"], "1.2.0")
         self.assertEqual(result["checks_passed"], result["checks_total"])
-        self.assertGreaterEqual(result["checks_total"], 7
+        self.assertGreaterEqual(result["checks_total"], 7)
 
     def test_release_check_does_not_run_benchmark(self):
         with patch("evo.lab.optimize_policy", side_effect=AssertionError("must not execute")):
