@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 1.0."""
+"""Read-only release-readiness checks for EVO 1.1."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -10,6 +10,10 @@ from .evidence import EvidencePolicy, evaluate_paired_evidence
 from .knowledge import EvidenceLedger
 from .lab import LabRequest, RunLimits
 from .workflow import Workflow
+from .db import Store
+from .proposals import parse_proposal_json
+from .workflow_repository import WorkflowRepository
+import json
 
 
 def run_release_check() -> dict[str, Any]:
@@ -19,7 +23,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "1.0.0", f"package version: {__version__}")
+    record("package_version", __version__ == "1.1.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -67,8 +71,41 @@ def run_release_check() -> dict[str, Any]:
                "temporary append-only evidence ledger verifies")
     except (OSError, TypeError, ValueError) as exc:
         record("evidence_ledger", False, str(exc))
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-workflow-release-") as directory:
+            store = Store(Path(directory) / "evo.sqlite3")
+            store.initialize()
+            proposal = parse_proposal_json(json.dumps({
+                "schema_version": "1.0", "title": "release probe",
+                "problem": "verify persistent workflows", "hypothesis": "records persist",
+                "proposed_change": "run repository contract check", "expected_benefit": "release confidence",
+                "risks": ["test-only fixture"], "validation_plan": ["verify stored history"],
+                "scope": "tests", "created_by": "release-check",
+            }))
+            saved, _ = store.save_proposal(proposal)
+            review, _ = store.record_proposal_review(
+                saved["proposal_id"], {"rubric_version": "release-check", "score": 100}
+            )
+            decision = store.record_proposal_decision(
+                saved["proposal_id"], decision="accept", actor="release-check",
+                rationale="Temporary release contract fixture.",
+            )
+            store.create_experiment_plan(saved["proposal_id"], {
+                "proposal_id": saved["proposal_id"], "proposal_fingerprint": saved["fingerprint"],
+                "review_id": review["id"], "decision_id": decision["id"],
+                "plan_version": "release-check", "status": "draft", "execution_authorized": False,
+            })
+            repository = WorkflowRepository(store.path)
+            workflow, created = repository.start(saved["proposal_id"])
+            exported = repository.export(workflow["workflow_id"])
+            imported, imported_created = repository.import_record(exported)
+            valid = (created and not imported_created and workflow["history_valid"]
+                     and imported["workflow_id"] == workflow["workflow_id"])
+        record("persistent_workflow", valid, "linked workflow persists and verified export re-import is idempotent")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("persistent_workflow", False, str(exc))
     return {
-        "release_version": "1.0.0",
+        "release_version": "1.1.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),

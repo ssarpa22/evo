@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-12-13
+
+- Connected accepted proposal, immutable review, human decision, and non-executable plan records to persistent SQLite research workflows.
+- Added append-only, SHA-256 hash-chained workflow events with atomic state transitions and restart-safe continuation.
+- Added verified, versioned workflow export/import with idempotent re-import and local-reference requirements.
+- Added CLI commands for workflow start, list, show, transition, verify, export, and import.
+- Added lifecycle, integrity, idempotency, and import/export regression coverage.
+- Evidence references remain opaque IDs; no autonomous scheduling or proposal execution was introduced.
+
 ## 1.0.0 — 2026-12-13
 
 - Added controlled built-in experiment runner (0.6).

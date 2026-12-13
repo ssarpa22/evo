@@ -2,11 +2,14 @@
 
 EVO 1.0 establishes a governed research workflow. The next versions should deepen the evidence and isolation model rather than increase autonomy prematurely.
 
-## 1.1 — Persistent workflow integration
-- Connect proposal reviews, human decisions, experiment plans, workflow events, and evidence records through stable IDs.
-- Add schema migration and recovery tests for interrupted multi-step workflows.
-- Add export/import with integrity verification and explicit backup/restore behavior.
-- Keep every transition explicit; no background execution.
+## 1.1 — Persistent workflow integration (implemented in this branch)
+- Connect proposal, fingerprint, review, accepted human decision, and plan IDs in a durable SQLite workflow record.
+- Persist each workflow transition in an append-only, SHA-256 hash-chained event log.
+- Resume by reading the last committed state after process restarts; each transition and event append is one SQLite transaction.
+- Export/import versioned JSON snapshots with hash-chain verification and idempotent re-import.
+- Imports require the referenced proposal, review, accepted decision, and plan to already exist locally.
+- Evidence references are stored as opaque identifiers; EVO does not yet prove that an external evidence record exists.
+- Keep every transition explicit; no scheduler, background worker, or automatic execution.
 
 ## 1.2 — Measurement quality
 - Define benchmark manifests with metric direction, unit, environment fingerprint, baseline protocol, and dataset version.

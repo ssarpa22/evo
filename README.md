@@ -12,7 +12,9 @@
 
 **Integrado en `main` (EVO 0.2):** contrato JSON estricto, recepción idempotente de propuestas, CLI `proposal add/list/show`, finalización transaccional, lock compartido con recuperación y CI Windows/Linux con Python 3.12/3.13. PR #7 validado localmente con 41 tests y CI aprobada en los cuatro entornos.
 
-**Rama de lanzamiento EVO 1.0.0 (PR #10–#14, todavía sin integrar en `main`):** suma un runner con operación interna allowlisted (no ejecuta código de propuestas), evaluación de evidencia pareada, memoria local append-only con cadena SHA-256, flujo de trabajo con aprobación humana obligatoria y chequeo de release de solo lectura. El paquete se versiona como 1.0.0. Los PR están apilados y deben integrarse en orden. La suite completa de 269 tests pasó en Windows/Linux con Python 3.12/3.13. La ejecución de código arbitrario y el aislamiento real a nivel de sistema operativo siguen pendientes y bloqueados por diseño.
+**EVO 1.0.0 integrado en `main`:** runner interno allowlisted (no ejecuta código de propuestas), evaluación de evidencia pareada, memoria append-only con cadena SHA-256, flujo gobernado y chequeo de release. La suite reportada localmente pasó con 269 tests y el chequeo de release con 6/6 controles. La ejecución de código arbitrario y el aislamiento real a nivel de sistema operativo siguen pendientes y bloqueados por diseño.
+
+**EVO 1.1 en desarrollo:** conecta cada propuesta aceptada con sus revisiones, decisión humana y plan mediante un workflow persistente SQLite; registra transiciones en una cadena de hashes, permite verificar y exportar/importar snapshots. No inicia tareas en segundo plano ni ejecuta cambios.
 
 ## Qué puede hacer hoy
 
@@ -33,7 +35,11 @@
 | Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |
 | Memoria de evidencia append-only | Implementado; SQLite y cadena SHA-256 verificable, no inviolable |
 | Orquestación con aprobación humana | Implementado; máquina de estados explícita, sin scheduler ni ejecución automática |
-| Chequeo de release 1.0.0 | Implementado; API de solo lectura, no certificación de seguridad |
+| Chequeo de release 1.1.0 | Implementado; API de solo lectura, no certificación de seguridad |
+| Workflow persistente que enlaza propuesta, revisión, aceptación y plan | Implementado en 1.1; SQLite |
+| Historial de transiciones append-only con cadena SHA-256 | Implementado en 1.1; verificable, no inviolable |
+| Exportar/importar workflows | Implementado en 1.1; requiere los registros fuente locales |
+| Verificar existencia/calidad de referencias de evidencia externas | Pendiente; hoy se almacenan como identificadores opacos |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
@@ -107,6 +113,31 @@ Crear y consultar un borrador de experimento (solo después de la decisión huma
 El plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
 
 
+
+## Workflows persistentes (EVO 1.1)
+
+Después de recibir, revisar, aceptar humanamente una propuesta y crear su plan:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo workflow start ID_DE_PROPUESTA
+.\\.venv\\Scripts\\python.exe -m evo workflow list
+.\\.venv\\Scripts\\python.exe -m evo workflow show ID_DE_WORKFLOW
+```
+
+El workflow se crea en estado `planned` porque ya referencia una decisión humana aceptada y un plan no ejecutable. Para aprobar explícitamente:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo workflow transition ID_DE_WORKFLOW approved --actor "tu usuario" --rationale "Revisé el plan y sus límites." --human-approval
+```
+
+Para completar, exige una referencia a evidencia:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo workflow transition ID_DE_WORKFLOW completed --actor "tu usuario" --rationale "Revisé los resultados." --evidence-ref "evidence-record:IDENTIFICADOR"
+.\\.venv\\Scripts\\python.exe -m evo workflow verify ID_DE_WORKFLOW
+```
+
+Las transiciones se guardan atómicamente con su evento hash-chained. Al reiniciar, `workflow show` recupera el último estado confirmado. Las referencias de evidencia todavía son opacas: no se comprueba que el registro exista ni su calidad. Exportar/importar conserva el workflow, pero el destino debe tener los mismos registros fuente (propuesta, revisión, decisión y plan). Ver [EVO 1.1](docs/releases/EVO-1.1.md).
 
 ## Recuperar ciclos interrumpidos
 
