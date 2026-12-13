@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import platform
 import shutil
@@ -14,6 +15,7 @@ from . import __version__
 from .db import Store
 from .engine import ACTIVE_POLICY_KEY, run_optimization_cycle
 from .ollama import get_ollama_status
+from .proposals import MAX_PROPOSAL_BYTES, parse_proposal_json
 
 
 def default_home() -> Path:
@@ -48,11 +50,21 @@ def build_parser() -> argparse.ArgumentParser:
     history_parser = commands.add_parser("history", help="Show recent experiment history.")
     history_parser.add_argument("--limit", type=int, default=10, help="Number of rows (1-100).")
 
+    proposal_parser = commands.add_parser(
+        "proposal", help="Receive, inspect, and list structured improvement proposals."
+    )
+    proposal_commands = proposal_parser.add_subparsers(dest="proposal_command", required=True)
+    add_parser = proposal_commands.add_parser("add", help="Validate and store a JSON proposal.")
+    add_parser.add_argument("--file", type=Path, required=True, help="UTF-8 JSON proposal file.")
+    list_parser = proposal_commands.add_parser("list", help="List recent proposals.")
+    list_parser.add_argument("--limit", type=int, default=10, help="Number of proposals (1-100).")
+    show_parser = proposal_commands.add_parser("show", help="Show one proposal by ID.")
+    show_parser.add_argument("proposal_id", help="Proposal UUID.")
+
     commands.add_parser(
         "recover",
         help="Mark orphaned running cycles as interrupted (only when no cycle is active).",
     )
-
     return parser
 
 
@@ -86,6 +98,7 @@ def _print_status(store: Store) -> int:
     print(f"Failed cycles: {stats['failed_cycles']}")
     print(f"Interrupted cycles: {stats['interrupted_cycles']}")
     print(f"Experiments: {stats['experiments']}")
+    print(f"Proposals received: {stats['proposals']}")
     print(f"Events: {stats['events']}")
     print(f"Active retry policy: {policy or 'default (not optimized yet)'}")
     return 0
@@ -99,7 +112,6 @@ def _print_history(store: Store, limit: int) -> int:
     if not rows:
         print("No experiments recorded yet. Run: python -m evo cycle")
         return 0
-
     for row in rows:
         print(
             f"Experiment #{row['id']} | cycle #{row['cycle_id']} | "
@@ -110,6 +122,50 @@ def _print_history(store: Store, limit: int) -> int:
         print(f"  Candidate: {row['candidate_json']}")
         print(f"  Metrics: {row['metrics_json']}")
     return 0
+
+
+def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
+    if args.proposal_command == "add":
+        try:
+            if args.file.stat().st_size > MAX_PROPOSAL_BYTES:
+                raise ValueError("proposal exceeds the 64 KiB size limit")
+            raw = args.file.read_bytes()
+            proposal = parse_proposal_json(raw)
+            record, created = store.save_proposal(proposal)
+        except (OSError, ValueError) as exc:
+            print(f"Proposal rejected: {exc}", file=sys.stderr)
+            return 2
+        state = "stored" if created else "already exists (duplicate fingerprint)"
+        print(f"Proposal {state}: {record['proposal_id']}")
+        print(f"Title: {record['title']}")
+        print(f"Status: {record['status']}")
+        print("No code was executed and no configuration was changed.")
+        return 0
+
+    if args.proposal_command == "list":
+        if not 1 <= args.limit <= 100:
+            print("Error: --limit must be between 1 and 100.", file=sys.stderr)
+            return 2
+        rows = store.recent_proposals(args.limit)
+        if not rows:
+            print("No proposals received yet.")
+            return 0
+        for row in rows:
+            print(
+                f"{row['proposal_id']} | {row['status'].upper()} | "
+                f"{row['scope']} | {row['title']} | {row['created_at']}"
+            )
+        return 0
+
+    if args.proposal_command == "show":
+        record = store.get_proposal(args.proposal_id)
+        if record is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        print(json.dumps(record, ensure_ascii=False, indent=2))
+        return 0
+
+    return 2
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -126,7 +182,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "doctor":
         return _print_doctor(args.home)
 
-    if args.command in {"cycle", "status", "history", "recover"} and not store.path.exists():
+    if args.command in {"cycle", "status", "history", "recover", "proposal"} and not store.path.exists():
         print("EVO is not initialized. Run: python -m evo init", file=sys.stderr)
         return 2
 
@@ -153,6 +209,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "history":
         return _print_history(store, args.limit)
+
+    if args.command == "proposal":
+        return _handle_proposal(store, args)
 
     if args.command == "recover":
         print(

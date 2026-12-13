@@ -1,67 +1,49 @@
 # EVO
 
-**EVO** es un proyecto personal y experimental para construir un sistema local de experimentación y mejora de software basada en evidencia. La meta es que pueda observar resultados, formular hipótesis, probar cambios de forma aislada y conservar solo aquellos que superen evaluaciones independientes.
+**EVO** es un motor local de experimentación para mejorar software y procesos mediante hipótesis, pruebas y evidencia reproducible. Su principio central es simple: una propuesta no se convierte en una mejora hasta superar criterios definidos antes del experimento.
 
-> **Definición honesta:** EVO no modifica los pesos ni el entrenamiento interno de ChatGPT ni de otros modelos alojados. Puede llegar a mejorar el software que lo rodea —memoria, instrucciones, herramientas, procesos y selección de modelos— y experimentar con modelos locales. Cada mejora debe demostrarse con pruebas reproducibles.
+> **Límite honesto:** EVO no modifica los pesos ni el entrenamiento interno de ChatGPT ni de otros modelos alojados. Puede llegar a mejorar el software que lo rodea —memoria, instrucciones, herramientas, evaluaciones y orquestación— y experimentar con modelos locales. No se atribuye inteligencia ni autonomía que el código todavía no tenga.
 
-## Estado real del proyecto
+## Estado del proyecto
 
-**Implementado:** núcleo Python/SQLite v0.1, CLI, registro de ciclos y experimentos, benchmark sintético determinista, búsqueda acotada de 72 políticas, validación independiente holdout y recuperación manual de ciclos interrumpidos.
+**Implementado en `main` antes de esta rama:** núcleo Python/SQLite, CLI, búsqueda determinista acotada de 72 políticas, validación estricta de entradas, evaluación sobre escenarios sintéticos separados y recuperación manual de ciclos interrumpidos.
 
-**Validación local reportada el 13 de diciembre de 2026:** 19 tests aprobados; un ciclo aceptó una política por mejorar el puntaje holdout y el siguiente no encontró una mejora adicional. Los resultados pertenecen exclusivamente al benchmark sintético.
+**Validación local informada por el usuario el 13-12-2026:** 19 tests aprobados; el primer ciclo mejoró la puntuación holdout y el segundo no encontró una mejora adicional. La prueba de recuperación manual también se ejecutó con éxito. Estos resultados pertenecen a benchmarks sintéticos.
 
-**Todavía no implementado:** contrato JSON de propuestas, generador mock, generación con Ollama, ejecución de cambios de código en sandbox, comparación de ramas candidatas, rollback automático y programación continua.
+**En esta rama de desarrollo 0.2:** contrato JSON estricto para propuestas externas, persistencia idempotente de propuestas, CLI para recibir/listar/inspeccionar propuestas, exclusión mutua entre ciclos y recuperación, finalización transaccional de experimentos y CI ampliada a Windows/Linux con Python 3.12/3.13. CI aprobada: 40 tests en Windows/Linux con Python 3.12/3.13. La validación local de esta rama todavía debe realizarse antes de integrarla.
 
-Consultar la [auditoría de implementación y brechas](docs/IMPLEMENTATION-AUDIT.md) para distinguir código existente, evidencia y trabajo pendiente.
+**Todavía pendiente:** evaluación semántica de propuestas, generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler. Recibir una propuesta no significa aprobarla ni ejecutarla.
 
-## Objetivos
+## Qué puede hacer hoy
 
-1. Mantener memoria e historial de ejecuciones.
-2. Recibir propuestas estructuradas de generadores intercambiables.
-3. Evaluar propuestas con criterios independientes del generador.
-4. Probar cambios en un entorno aislado y reproducible.
-5. Comparar candidatos contra una versión estable.
-6. Incorporar o revertir cambios bajo políticas explícitas.
-7. Medir calidad, fiabilidad, tiempo y consumo de recursos.
-
-## Principios de diseño
-
-- **Mejora demostrable:** una modificación no es una mejora hasta superar criterios definidos antes del experimento.
-- **Seguridad primero:** ninguna propuesta escribe directamente sobre la versión estable.
-- **Reversibilidad:** registrar cambios, resultados y versión de origen.
-- **Costo cero como objetivo inicial:** priorizar software libre y ejecución local.
-- **Eficiencia:** no ejecutar inferencias sin una tarea útil.
-- **Transparencia:** registrar qué se propuso, qué se probó y por qué se aceptó o rechazó.
-- **Control humano:** exigir aprobación para cambios de código, permisos, red, dependencias y acciones externas.
-
-## Arquitectura objetivo
-
-| Componente | Responsabilidad prevista |
+| Capacidad | Estado |
 |---|---|
-| Orquestador | Coordinar tareas y ciclos con límites |
-| Adaptador de modelos | Conectar generadores locales o externos |
-| Memoria | Guardar eventos, propuestas, experimentos y resultados |
-| Observador | Medir funcionamiento y detectar anomalías |
-| Laboratorio | Probar cambios en un espacio aislado |
-| Evaluador | Comparar candidatos con criterios predefinidos |
-| Políticas | Limitar permisos, recursos y acciones |
+| Inicializar almacenamiento SQLite | Implementado |
+| Ejecutar benchmark sintético determinista | Implementado |
+| Evaluar candidatos en un holdout separado | Implementado; holdout fijo y sintético |
+| Registrar ciclos, experimentos, eventos y settings | Implementado |
+| Recuperar ciclos incompletos | Implementado; manual y con lock de proceso en esta rama |
+| Validar y almacenar propuestas JSON | Implementado en esta rama |
+| Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
+| Generar propuestas con Ollama | Pendiente |
+| Evaluar automáticamente si una propuesta es correcta/útil | Pendiente |
+| Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
+| Integrar cambios o desplegar automáticamente | No implementado |
 
-Esta tabla describe la arquitectura objetivo, no una lista de módulos ya implementados. Ver [Arquitectura](docs/ARCHITECTURE.md).
+## Arquitectura de mejora
 
-## Hardware inicial
+1. **Generador:** una persona, ChatGPT, un modelo local o un generador determinista formula ideas.
+2. **Contrato:** EVO valida estructura, tipos, límites y procedencia. El contenido se trata como dato no confiable.
+3. **Memoria:** guarda propuesta, huella, estado y eventos de auditoría.
+4. **Evaluador:** en la siguiente fase comprobará si la propuesta es comprobable y si los resultados superan criterios previos.
+5. **Laboratorio:** futuro entorno desechable para ejecutar pruebas y comparar una candidata con una línea base.
+6. **Control humano:** integración de código, permisos, dependencias, red y acciones externas requieren aprobación.
 
-El entorno de desarrollo relevado:
+El generador nunca decide si su propia propuesta se acepta. Ver [Arquitectura](docs/ARCHITECTURE.md), [Contrato de propuestas](docs/PROPOSAL-CONTRACT.md) y [Ciclo experimental](docs/EXPERIMENT-LOOP.md).
 
-- Intel Core i7-7500U (2 núcleos / 4 hilos).
-- 15,92 GB de RAM.
-- Intel HD Graphics 620; no se presupone aceleración de IA.
-- Windows 10 Home Single Language de 64 bits, versión 22H2 (build 19045).
+## Instalación y ejecución en Windows
 
-El núcleo Python/SQLite funciona en este equipo. La inferencia local todavía no fue medida y no debe asumirse que será rápida. Detalles: [Hardware](docs/HARDWARE-BASELINE.md).
-
-## Ejecutar el prototipo
-
-Con Python 3.12 y desde la carpeta del repositorio:
+Requiere Python 3.12 o posterior. Desde la carpeta del repositorio:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -75,31 +57,50 @@ py -3.12 -m venv .venv
 
 Si el entorno virtual ya existe, no hace falta recrearlo. No es necesario activar el entorno: invocar directamente su ejecutable evita problemas de políticas de PowerShell.
 
-Los datos se guardan en `%LOCALAPPDATA%\EVO` en Windows, fuera del repositorio.
+Los datos se guardan en `%LOCALAPPDATA%\EVO` en Windows, fuera del repositorio. Para pruebas se recomienda usar `--home` con una carpeta temporal y no tocar la base habitual.
 
-### Recuperar ciclos interrumpidos
+## Recibir una propuesta
 
-Si EVO se cerró abruptamente, puede quedar un ciclo con estado `running`. Después de confirmar que no hay ningún ciclo EVO activo, ejecutar:
+Crear un archivo JSON siguiendo el contrato documentado en [docs/PROPOSAL-CONTRACT.md](docs/PROPOSAL-CONTRACT.md). Luego:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo proposal add --file .\proposal.json
+.\.venv\Scripts\python.exe -m evo proposal list
+.\.venv\Scripts\python.exe -m evo proposal show ID_DE_PROPUESTA
+```
+
+La entrada se limita a 64 KiB, rechaza claves duplicadas, campos desconocidos, valores no finitos y tipos incorrectos. Las propuestas equivalentes se deduplican por SHA-256. Su estado inicial es `received`; no se ejecuta código ni se modifica la configuración activa.
+
+## Recuperar ciclos interrumpidos
+
+Si EVO se cerró abruptamente, puede quedar un ciclo en estado `running`. Ejecutar:
 
 ```powershell
 .\.venv\Scripts\python.exe -m evo recover
 .\.venv\Scripts\python.exe -m evo status
 ```
 
-La recuperación marca esos ciclos como `interrupted` y registra un evento de auditoría. No inventa métricas ni crea experimentos faltantes. **No ejecutar `recover` mientras otro proceso EVO esté trabajando**, porque la operación es deliberadamente manual y marca todos los ciclos que sigan en estado `running`.
+La recuperación usa el mismo lock de sistema operativo que el motor. Si hay un ciclo activo, se niega a ejecutarse. El lock se libera automáticamente si el proceso termina o se cierra abruptamente. La recuperación no inventa métricas ni crea experimentos faltantes.
 
-## Evaluación del benchmark
+## Rendimiento y equipo inicial
 
-El optimizador selecciona candidatos usando un conjunto de escenarios sintéticos de optimización y luego calcula sus métricas sobre un conjunto separado de validación. Los escenarios de validación no intervienen en la clasificación de candidatos; el motor solo acepta si la puntuación de validación mejora más que el umbral configurado.
+El equipo relevado tiene Intel Core i7-7500U (2 núcleos/4 hilos), 15,92 GB RAM e Intel HD Graphics 620. El núcleo usa solo la biblioteca estándar; no necesita inferencia local para funcionar. La inferencia todavía no fue medida. Ver [hardware](docs/HARDWARE-BASELINE.md).
 
-Esta separación reduce el riesgo de sobreajuste directo al conjunto usado para buscar, pero **no convierte el benchmark en una prueba de producción**: ambos conjuntos siguen siendo sintéticos, pequeños y definidos manualmente. Los resultados deben interpretarse como evidencia dentro de ese modelo, no como rendimiento real.
+EVO debe priorizar ciclos útiles, acotados y activados por eventos, no inferencia permanente. No se recomienda ejecutar varios modelos simultáneamente en este equipo.
 
-## Criterio de éxito del MVP
+## Evaluación: qué significan los números
 
-El MVP se considerará funcional cuando pueda recibir una propuesta estructurada, validarla, ejecutarla en un laboratorio aislado, compararla con una línea base, registrar la decisión y conservar la versión estable ante cualquier fallo. Los criterios deben definirse antes de cada experimento.
+El benchmark de reintentos selecciona candidatos con escenarios sintéticos de optimización y usa un conjunto holdout separado para aceptar o rechazar. Esta separación evita que la métrica de selección sea también la única evidencia de aceptación, pero no elimina el sobreajuste a un holdout fijo ni demuestra rendimiento en producción.
 
-## Límites de seguridad
+Los puntajes no miden inteligencia, calidad general de software ni éxito comercial. Cada nuevo dominio necesitará su propio conjunto de tareas, métricas, línea base y evaluación independiente.
 
-En las primeras versiones EVO no tendrá permiso para modificar directamente la rama estable, ejecutar comandos arbitrarios, leer secretos, publicar mensajes, realizar compras, generar gastos, desplegar a producción ni desactivar sus propios controles. Las propuestas de modelos son datos no confiables; el generador nunca decide su propia aceptación.
+## Seguridad
+
+- Las propuestas son datos no confiables, nunca instrucciones ejecutables.
+- No hay `eval`, `exec`, shell de propuestas ni carga dinámica de módulos.
+- Ninguna propuesta puede modificar archivos del repositorio.
+- Los cambios de código futuros deben ejecutarse en un laboratorio aislado y ser aprobados por una persona.
+- No se habilitan despliegues, compras, gastos, publicación, acceso a secretos ni servicios expuestos a internet.
+- Ollama, cuando se integre, será opcional y local; no se expondrá a la red.
 
 **EVO no debe afirmar que mejoró: debe demostrarlo.**
