@@ -271,7 +271,7 @@ def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
             return 2
         saved["created"] = created
         print(json.dumps(saved, ensure_ascii=False, indent=2))
-        print("Draft only: no workspace was created and no code or command was executed.")
+        print("Draft only: no workspace was created and no code or command was executed.", file=sys.stderr)
         return 0
 
     if args.proposal_command == "plans":
