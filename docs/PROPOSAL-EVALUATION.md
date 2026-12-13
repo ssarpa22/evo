@@ -1,6 +1,6 @@
 # Evaluación determinista de propuestas
 
-**Rúbrica:** 1.0  
+**Rúbrica:** 1.1  
 **Estado:** rúbrica de triage implementada; la salida puede consultarse sin persistir o guardarse como snapshot inmutable. No aprueba ni ejecuta propuestas.
 
 ## Uso
@@ -41,7 +41,7 @@ Cada dimensión recibe de 0 a 4 puntos. La puntuación total pondera esas dimens
 
 ## Limitaciones conocidas
 
-La rúbrica es determinista y explicable, pero deliberadamente simple: usa señales léxicas, longitudes y patrones de texto. No entiende el dominio, no comprueba causalidad, no verifica hechos, no estima el impacto real y puede puntuar mal propuestas bien redactadas o en otros idiomas. Las señales de riesgo no sustituyen una auditoría de seguridad.
+La rúbrica es determinista y explicable, pero deliberadamente simple: usa señales léxicas, longitudes y patrones de texto. No entiende el dominio, no comprueba causalidad, no verifica hechos, no estima el impacto real y puede puntuar mal propuestas bien redactadas o en otros idiomas. Las señales de riesgo no sustituyen una auditoría de seguridad. La versión 1.1 amplía la detección léxica a lenguaje de ejecución y operaciones destructivas en el cambio propuesto, los pasos de validación y los riesgos; puede generar falsos positivos y sigue sin ser un sandbox.
 
 Un puntaje alto no equivale a mérito técnico demostrado. La evaluación semántica asistida por modelo sigue pendiente; el plan experimental actual es un borrador estructurado, no un ejecutor. La memoria de decisiones se registra por separado: requiere actor y justificación, exige al menos una revisión persistida y se asocia a la revisión más reciente. Los valores permitidos son `accept`, `reject` y `revise`. Cada decisión se agrega al historial; no modifica la propuesta ni concede permisos. La versión de rúbrica forma parte del resultado porque cambiar heurísticas puede cambiar los puntajes.
 
