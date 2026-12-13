@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -38,7 +39,7 @@ class Store:
                 handle.flush()
             handle.seek(0)
             try:
-                if __import__("os").name == "nt":
+                if os.name == "nt":
                     import msvcrt
 
                     msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
@@ -81,6 +82,11 @@ class Store:
 
     def initialize(self) -> None:
         with self.connection() as connection:
+            current_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            if current_version > 1:
+                raise RuntimeError(
+                    f"Database schema {current_version} is newer than this EVO build supports."
+                )
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS cycles (
