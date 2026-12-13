@@ -65,6 +65,25 @@ def build_parser() -> argparse.ArgumentParser:
         "evaluate", help="Run the read-only deterministic review rubric for one proposal."
     )
     evaluate_parser.add_argument("proposal_id", help="Proposal UUID.")
+    review_parser = proposal_commands.add_parser(
+        "review", help="Evaluate and persist an immutable review snapshot."
+    )
+    review_parser.add_argument("proposal_id", help="Proposal UUID.")
+    reviews_parser = proposal_commands.add_parser(
+        "reviews", help="List persisted review snapshots for one proposal."
+    )
+    reviews_parser.add_argument("proposal_id", help="Proposal UUID.")
+    decide_parser = proposal_commands.add_parser(
+        "decide", help="Append a human decision tied to the latest review."
+    )
+    decide_parser.add_argument("proposal_id", help="Proposal UUID.")
+    decide_parser.add_argument("decision", choices=("accept", "reject", "revise"))
+    decide_parser.add_argument("--actor", required=True, help="Human reviewer (1-80 characters).")
+    decide_parser.add_argument("--rationale", required=True, help="Decision rationale (1-2000 characters).")
+    decisions_parser = proposal_commands.add_parser(
+        "decisions", help="List the immutable human decision history."
+    )
+    decisions_parser.add_argument("proposal_id", help="Proposal UUID.")
 
     commands.add_parser(
         "recover",
@@ -171,6 +190,52 @@ def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
         result["proposal_id"] = record["proposal_id"]
         result["title"] = record["title"]
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.proposal_command == "review":
+        record = store.get_proposal(args.proposal_id)
+        if record is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        result = evaluate_proposal(record["payload"])
+        result["proposal_id"] = record["proposal_id"]
+        result["title"] = record["title"]
+        try:
+            review, created = store.record_proposal_review(args.proposal_id, result)
+        except ValueError as exc:
+            print(f"Review rejected: {exc}", file=sys.stderr)
+            return 2
+        review["created"] = created
+        print(json.dumps(review, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.proposal_command == "reviews":
+        if store.get_proposal(args.proposal_id) is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        print(json.dumps(store.proposal_reviews(args.proposal_id), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.proposal_command == "decide":
+        try:
+            decision = store.record_proposal_decision(
+                args.proposal_id,
+                decision=args.decision,
+                actor=args.actor,
+                rationale=args.rationale,
+            )
+        except ValueError as exc:
+            print(f"Decision rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(decision, ensure_ascii=False, indent=2))
+        print("Human decision recorded. Proposal status and experiment settings were not changed.")
+        return 0
+
+    if args.proposal_command == "decisions":
+        if store.get_proposal(args.proposal_id) is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        print(json.dumps(store.proposal_decisions(args.proposal_id), ensure_ascii=False, indent=2))
         return 0
 
     if args.proposal_command == "show":
