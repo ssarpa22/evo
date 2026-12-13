@@ -92,7 +92,7 @@ class MeasurementSummaryTests(unittest.TestCase):
                                    direction="higher", minimum_samples=6)
 
     def test_rejects_nan_infinity_and_non_numeric_values(self):
-        for invalid in (float("nan"), float("inf"), float("-inf"), "not-a-number"):
+        for invalid in (float("nan"), float("inf"), float("-inf"), "not-a-number", True):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 summarize_measurements([1, 2, 3], [1, 2, invalid],
                                        direction="higher", minimum_samples=3)
