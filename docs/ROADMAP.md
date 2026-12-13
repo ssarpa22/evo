@@ -52,11 +52,13 @@
 - [x] Explicar dimensiones, advertencias y limitaciones en cada resultado.
 - [x] Exponer `proposal evaluate ID` como comando de solo lectura.
 - [x] Bloquear la marca de candidato experimental ante señales léxicas de ejecución.
-- [ ] Persistir puntuaciones, razones y versión de rúbrica.
-- [ ] Permitir estados explícitos: received, reviewed, rejected, experiment-ready.
+- [x] Persistir snapshots de evaluación, razones y versión de rúbrica, vinculados a la huella de la propuesta.
+- [x] Registrar decisiones humanas append-only (`accept`, `reject`, `revise`) con actor, justificación y evaluación de referencia.
+- [x] Migrar SQLite de v1 a v2 sin perder propuestas existentes.
+- [x] Exponer `proposal review/reviews/decide/decisions`.
 - [ ] Diseñar un plan de experimento sin ejecutar código.
 
-**Límite:** la rúbrica actual es léxica; no verifica semántica, hechos, causalidad ni seguridad. `experiment_candidate` solo indica prioridad para revisión humana.
+**Límite:** la rúbrica actual es léxica; no verifica semántica, hechos, causalidad ni seguridad. `experiment_candidate` solo indica prioridad para revisión humana. Las decisiones registradas no cambian estados ni autorizan ejecución.
 
 ## Fase 4 — Generación y mejora del proceso
 
