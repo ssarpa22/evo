@@ -82,6 +82,11 @@ class ProposalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_proposal_json(json.dumps(payload))
 
+    def test_accepts_utf8_bom_common_in_windows_text_files(self):
+        raw = json.dumps(valid_payload()).encode("utf-8")
+        proposal = parse_proposal_json(b"\\xef\\xbb\\xbf" + raw)
+        self.assertEqual(proposal.title, "Improve proposal validation")
+
     def test_rejects_invalid_unicode_surrogates(self):
         payload = valid_payload()
         payload["title"] = "\ud800"
