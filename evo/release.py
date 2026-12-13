@@ -13,6 +13,7 @@ from .workflow import Workflow
 from .db import Store
 from .proposals import parse_proposal_json
 from .workflow_repository import WorkflowRepository
+from .measurement import MeasurementManifest, MeasurementRegistry, summarize_measurements
 import json
 
 
@@ -23,7 +24,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "1.1.0", f"package version: {__version__}")
+    record("package_version", __version__ == "1.2.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -104,8 +105,25 @@ def run_release_check() -> dict[str, Any]:
         record("persistent_workflow", valid, "linked workflow persists and verified export re-import is idempotent")
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         record("persistent_workflow", False, str(exc))
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-measurement-release-") as directory:
+            registry = MeasurementRegistry(Path(directory) / "measurements.sqlite3")
+            registry.initialize()
+            manifest = MeasurementManifest(
+                name="release probe", metric="latency", unit="ms", direction="lower",
+                workload_fingerprint="workload", environment_fingerprint="environment",
+                baseline_revision="baseline", candidate_revision="candidate",
+                dataset_fingerprint="dataset", repetitions=3, warmups=1, role="holdout",
+            )
+            registry.register(manifest)
+            claim = registry.claim_holdout(manifest.fingerprint, "release-probe")
+            summary = summarize_measurements([10, 11, 9], [9, 10, 8], direction="lower", minimum_samples=3)
+            record("measurement_integrity", claim["authorized"] and summary["wins"] == 3,
+                   "protocol manifest, single-use holdout claim, and paired summary pass")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("measurement_integrity", False, str(exc))
     return {
-        "release_version": "1.1.0",
+        "release_version": "1.2.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),
