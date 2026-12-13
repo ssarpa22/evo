@@ -23,6 +23,47 @@ class Store:
         self.path = Path(path)
 
     @contextmanager
+    def exclusive_operation(self) -> Iterator[None]:
+        """Prevent overlapping optimization and recovery operations.
+
+        Uses an OS-level advisory file lock. It is released automatically if
+        the process exits or crashes; the small lock file itself may remain.
+        """
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = self.path.with_suffix(self.path.suffix + ".lock")
+        with lock_path.open("a+b") as handle:
+            handle.seek(0, 2)
+            if handle.tell() == 0:
+                handle.write(b"0")
+                handle.flush()
+            handle.seek(0)
+            try:
+                if __import__("os").name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except (OSError, BlockingIOError) as exc:
+                raise RuntimeError(
+                    "Another EVO cycle or recovery operation is already active."
+                ) from exc
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                if __import__("os").name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+    @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.path, timeout=10)
@@ -159,6 +200,11 @@ class Store:
                 raise ValueError(f"cycle {cycle_id} is missing or no longer running")
 
     def recover_interrupted_cycles(self) -> int:
+        """Recover cycles only while holding the same lock used by the engine."""
+        with self.exclusive_operation():
+            return self._recover_interrupted_cycles_locked()
+
+    def _recover_interrupted_cycles_locked(self) -> int:
         """Mark orphaned running cycles as interrupted, with an audit event.
 
         Run only after confirming that no EVO process is active. This explicit
