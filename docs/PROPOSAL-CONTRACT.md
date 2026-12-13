@@ -24,7 +24,7 @@ El objeto JSON debe contener exactamente estos campos:
 | `scope` | string | `documentation`, `tests`, `benchmark`, `runtime` o `architecture` |
 | `created_by` | string | Obligatorio, máximo 80 caracteres |
 
-No se permiten claves faltantes o adicionales, claves duplicadas, valores vacíos, tipos incorrectos, JSON no estándar (`NaN`, `Infinity`) ni archivos mayores de 64 KiB. Los textos se recortan en los extremos y se rechazan caracteres de control no permitidos.
+Se acepta UTF-8 con o sin BOM (útil para archivos creados desde Windows PowerShell). No se permiten claves faltantes o adicionales, claves duplicadas, valores vacíos, tipos incorrectos, JSON no estándar (`NaN`, `Infinity`) ni archivos mayores de 64 KiB. Los textos se recortan en los extremos y se rechazan caracteres de control no permitidos.
 
 ## Ejemplo
 
