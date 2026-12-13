@@ -124,6 +124,12 @@ class WorkflowRepository:
             ).fetchone()
             if decision is None or decision["decision"] != "accept":
                 raise ValueError("the latest human decision must be accept")
+            latest_review = connection.execute(
+                """SELECT id FROM proposal_reviews WHERE proposal_id=? AND proposal_fingerprint=?
+                   ORDER BY id DESC LIMIT 1""", (proposal_id, proposal["fingerprint"])
+            ).fetchone()
+            if latest_review is None or latest_review["id"] != decision["review_id"]:
+                raise ValueError("the accepted decision must reference the latest review")
             plan = connection.execute(
                 """SELECT * FROM experiment_plans WHERE proposal_id=? AND proposal_fingerprint=?
                    AND review_id=? AND decision_id=? ORDER BY id DESC LIMIT 1""",
@@ -268,7 +274,30 @@ class WorkflowRepository:
                     "decision_id", "plan_id", "state", "created_at", "updated_at", "events", "history_valid"}
         if not isinstance(record, dict) or set(record) != required or not isinstance(record["events"], list):
             raise ValueError("invalid workflow record")
-        if record["history_valid"] is not True or not self._verify_record(record):
+        for field in ("workflow_id", "proposal_id", "proposal_fingerprint", "created_at", "updated_at"):
+            if not isinstance(record[field], str) or not record[field].strip():
+                raise ValueError(f"workflow {field} must be non-empty text")
+        for field in ("review_id", "decision_id", "plan_id"):
+            if isinstance(record[field], bool) or not isinstance(record[field], int) or record[field] < 1:
+                raise ValueError(f"workflow {field} must be a positive integer")
+        if record["state"] not in STATES or record["history_valid"] is not True:
+            raise ValueError("invalid workflow state or integrity marker")
+        event_fields = {"sequence", "previous_hash", "event_hash", "from_state", "to_state",
+                        "actor", "rationale", "evidence_ref", "created_at"}
+        for event in record["events"]:
+            if not isinstance(event, dict) or set(event) != event_fields:
+                raise ValueError("invalid workflow event shape")
+            if (isinstance(event["sequence"], bool) or not isinstance(event["sequence"], int)
+                    or not isinstance(event["actor"], str) or not event["actor"].strip()
+                    or not isinstance(event["rationale"], str) or not event["rationale"].strip()
+                    or not isinstance(event["created_at"], str)
+                    or not isinstance(event["previous_hash"], str)
+                    or not isinstance(event["event_hash"], str)
+                    or not isinstance(event["from_state"], str)
+                    or not isinstance(event["to_state"], str)
+                    or (event["evidence_ref"] is not None and not isinstance(event["evidence_ref"], str))):
+                raise ValueError("invalid workflow event values")
+        if not self._verify_record(record):
             raise ValueError("workflow export failed integrity verification")
         self.initialize()
         with self._connection() as connection:
