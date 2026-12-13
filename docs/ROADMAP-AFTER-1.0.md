@@ -18,9 +18,15 @@ EVO 1.0 establishes a governed research workflow. The next versions should deepe
 - Paired descriptive summaries with median, quartiles, MAD, wins/losses/ties, and strict sample/value validation.
 - No significance or causal claims; registry controls are application-level guardrails, not an OS security boundary.
 
-## 1.3 — Real worker isolation design
+## 1.3 — Bounded worker process (implemented in this branch; not an OS sandbox)
+- Run only the fixed built-in experiment operation in a separate Python process.
+- Use strict JSON stdin/stdout, no shell, reduced environment, output validation, and a hard wall-timeout.
+- Add real child-process tests plus timeout, startup, exit, and malformed-response tests.
+- Network, filesystem, CPU, and memory isolation remain unimplemented; arbitrary proposal code remains disabled.
+
+## 1.4 — OS-enforced worker isolation (not implemented)
 - Threat-model the worker before implementation.
-- Use a separate OS process with a temporary workspace, strict filesystem allowlist, disabled network, and OS-enforced CPU/memory/time limits.
+- Use a separate low-privilege OS identity, temporary workspace, strict filesystem allowlist, disabled network, and OS-enforced CPU/memory/time limits.
 - Ensure no secrets or user profile directories are mounted into the worker.
 - Add kill/recovery tests and verify cleanup on Windows and Linux.
 - Keep proposal-generated code disabled until the isolation checks pass independently.

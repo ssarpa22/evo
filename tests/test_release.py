@@ -1,5 +1,6 @@
 import unittest
 from unittest.mock import patch
+import subprocess
 
 from evo.release import run_release_check
 
@@ -8,13 +9,19 @@ class ReleaseReadinessTests(unittest.TestCase):
     def test_release_check_passes_all_local_contracts(self):
         result = run_release_check()
         self.assertTrue(result["ready"], result["checks"])
-        self.assertEqual(result["release_version"], "1.2.0")
+        self.assertEqual(result["release_version"], "1.3.0")
         self.assertEqual(result["checks_passed"], result["checks_total"])
-        self.assertGreaterEqual(result["checks_total"], 7)
+        self.assertGreaterEqual(result["checks_total"], 8)
 
-    def test_release_check_does_not_run_benchmark(self):
-        with patch("evo.lab.optimize_policy", side_effect=AssertionError("must not execute")):
-            result = run_release_check()
+    def test_release_check_uses_bounded_worker_not_parent_benchmark(self):
+        worker_output = '{"ok":true,"result":{"status":"completed","operation":"retry_policy_benchmark"}}'
+        completed = subprocess.CompletedProcess(
+            args=["python", "-m", "evo.worker"], returncode=0,
+            stdout=worker_output, stderr="",
+        )
+        with patch("evo.lab.optimize_policy", side_effect=AssertionError("must not execute in parent")):
+            with patch("evo.worker_runner.subprocess.run", return_value=completed):
+                result = run_release_check()
         self.assertTrue(result["ready"])
 
     def test_release_check_reports_version_mismatch(self):

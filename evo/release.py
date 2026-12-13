@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 1.1."""
+"""Read-only release-readiness checks for EVO 1.3."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -14,17 +14,18 @@ from .db import Store
 from .proposals import parse_proposal_json
 from .workflow_repository import WorkflowRepository
 from .measurement import MeasurementManifest, MeasurementRegistry, summarize_measurements
+from .worker_runner import run_in_worker
 import json
 
 
 def run_release_check() -> dict[str, Any]:
-    """Run lightweight local contract checks without executing an experiment."""
+    """Run lightweight local contract checks, including a bounded fixed-operation probe."""
     checks: list[dict[str, Any]] = []
 
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "1.2.0", f"package version: {__version__}")
+    record("package_version", __version__ == "1.3.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -122,8 +123,16 @@ def run_release_check() -> dict[str, Any]:
                    "protocol manifest, single-use holdout claim, and paired summary pass")
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         record("measurement_integrity", False, str(exc))
+    try:
+        request = LabRequest.from_dict({"operation": "retry_policy_benchmark", "parameters": {}})
+        worker_result = run_in_worker(request, timeout_seconds=20)
+        record("bounded_worker", worker_result["status"] == "completed"
+               and worker_result["return_code"] == 0,
+               "fixed allowlisted operation completes in a bounded child process")
+    except (OSError, TypeError, ValueError, RuntimeError, TimeoutError) as exc:
+        record("bounded_worker", False, str(exc))
     return {
-        "release_version": "1.2.0",
+        "release_version": "1.3.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),
