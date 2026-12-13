@@ -41,4 +41,6 @@
 
 ## Nota sobre Windows
 
+La salida relevada no incluye versión ni número de compilación. Ollama para Windows requiere Windows 10 22H2 o posterior; comprobar el build antes de instalarlo. Windows 10 terminó el soporte estándar el 14 de octubre de 2025. El programa de actualizaciones extendidas para consumidores puede proporcionar actualizaciones críticas hasta el 12 de octubre de 2027 a los dispositivos elegibles y enrolados; verificar el estado real en Windows Update. Referencias: [requisitos de Ollama](https://github.com/ollama/ollama/blob/main/docs/windows.mdx) y [Windows ESU](https://www.microsoft.com/windows/extended-security-updates).
+
 Antes de dejar servicios expuestos a internet o habilitar ejecución autónoma permanente, verificar el estado actual de actualizaciones y soporte de seguridad de Windows. No publicar puertos de Ollama ni interfaces administrativas en la red.
