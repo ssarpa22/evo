@@ -208,9 +208,10 @@ class Store:
                         proposal_fingerprint TEXT NOT NULL,
                         review_id INTEGER NOT NULL REFERENCES proposal_reviews(id),
                         decision_id INTEGER NOT NULL REFERENCES proposal_decisions(id),
+                        plan_version TEXT NOT NULL,
                         plan_json TEXT NOT NULL,
                         created_at TEXT NOT NULL,
-                        UNIQUE (proposal_id, proposal_fingerprint, review_id, decision_id)
+                        UNIQUE (proposal_id, proposal_fingerprint, review_id, decision_id, plan_version)
                     )
                     """
                 )
@@ -610,25 +611,28 @@ class Store:
                 raise ValueError("plan references a stale review or decision")
             if plan.get("execution_authorized") is not False:
                 raise ValueError("experiment plan must not authorize execution")
+            plan_version = plan.get("plan_version")
+            if not isinstance(plan_version, str) or not plan_version.strip():
+                raise ValueError("plan must include a non-empty plan_version")
             if plan.get("status") != "draft":
                 raise ValueError("experiment plan must remain a draft")
             created_at = utc_now()
             cursor = connection.execute(
                 """
                 INSERT OR IGNORE INTO experiment_plans
-                    (proposal_id, proposal_fingerprint, review_id, decision_id, plan_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    (proposal_id, proposal_fingerprint, review_id, decision_id, plan_version, plan_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (proposal_id, fingerprint, review["id"], decision["id"], encoded, created_at),
+                (proposal_id, fingerprint, review["id"], decision["id"], plan_version, encoded, created_at),
             )
             created = cursor.rowcount == 1
             row = connection.execute(
                 """
                 SELECT * FROM experiment_plans
                 WHERE proposal_id = ? AND proposal_fingerprint = ?
-                  AND review_id = ? AND decision_id = ?
+                  AND review_id = ? AND decision_id = ? AND plan_version = ?
                 """,
-                (proposal_id, fingerprint, review["id"], decision["id"]),
+                (proposal_id, fingerprint, review["id"], decision["id"], plan_version),
             ).fetchone()
             if row is None:
                 raise RuntimeError("experiment plan persistence failed")
