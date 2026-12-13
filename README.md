@@ -28,7 +28,12 @@
 | Generar propuestas con Ollama | Pendiente |
 | Triage determinista y explicable de propuestas | Implementado en esta rama; heurístico |
 | Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |
-| Borradores de planes experimentales con aceptación humana previa | Implementado; SQLite v3; no ejecutables |\n| Runner de experimentos | Implementado; solo una operación interna allowlisted, in-process; no es sandbox |\n| Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |\n| Memoria de evidencia append-only | Implementado; SQLite y cadena SHA-256 verificable, no inviolable |\n| Orquestación con aprobación humana | Implementado; máquina de estados explícita, sin scheduler ni ejecución automática |\n| Chequeo de release 1.0.0 | Implementado; API de solo lectura, no certificación de seguridad |
+| Borradores de planes experimentales con aceptación humana previa | Implementado; SQLite v3; no ejecutables |
+| Runner de experimentos | Implementado; solo una operación interna allowlisted, in-process; no es sandbox |
+| Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |
+| Memoria de evidencia append-only | Implementado; SQLite y cadena SHA-256 verificable, no inviolable |
+| Orquestación con aprobación humana | Implementado; máquina de estados explícita, sin scheduler ni ejecución automática |
+| Chequeo de release 1.0.0 | Implementado; API de solo lectura, no certificación de seguridad |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
