@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-RUBRIC_VERSION = "1.0"
+RUBRIC_VERSION = "1.1"
 
 _WORD_RE = re.compile(r"[\w%.-]+", re.UNICODE)
 _MEASURE_RE = re.compile(
@@ -40,7 +40,12 @@ _OBSERVABLE_RE = re.compile(
 )
 _UNSAFE_RE = re.compile(
     r"\b(eval|exec|shell|powershell|cmd\.exe|subprocess|"
-    r"arbitrary code|código arbitrario|borrar todos|delete all)\b",
+    r"arbitrary code|arbitrary command|código arbitrario|comandos arbitrarios|"
+    r"run arbitrary|execute arbitrary|execute code|execute command|run command|"
+    r"run commands|ejecutar código|ejecutar comandos|código generado|"
+    r"os\.system|popen|child_process|spawn|borrar todos|delete all|"
+    r"drop database|delete database|borrar base de datos|format disk|"
+    r"formatear disco)\b|rm\s+-rf",
     re.IGNORECASE,
 )
 
@@ -65,9 +70,9 @@ def evaluate_proposal(payload: dict[str, Any]) -> dict[str, Any]:
     problem_words = _words(problem)
     hypothesis_words = _words(hypothesis)
     change_words = _words(change)
-    benefit_words = _words(benefit)
     risk_text = " ".join(risks)
     plan_text = " ".join(plan)
+    safety_text = " ".join([change, *plan, *risks])
 
     problem_score = 0
     if len(problem_words) >= 8:
@@ -146,14 +151,14 @@ def evaluate_proposal(payload: dict[str, Any]) -> dict[str, Any]:
         warnings.append("Validation plan lacks enough explicit observable checks.")
     if risk_score < 2:
         warnings.append("Risk handling is weak; describe a concrete mitigation, rollback, or fallback.")
-    if _UNSAFE_RE.search(change):
-        warnings.append("Proposed change contains execution-related terms; require security review.")
+    if _UNSAFE_RE.search(safety_text):
+        warnings.append("Proposal contains execution or destructive-operation terms; require security review.")
     if len(change_words) > 60:
         warnings.append("Proposed change is broad; split it into a smaller experiment.")
     if not warnings:
         warnings.append("No lexical warning detected; this is not proof of correctness or safety.")
 
-    ready = score >= 70 and validation_score >= 3 and not _UNSAFE_RE.search(change)
+    ready = score >= 70 and validation_score >= 3 and not _UNSAFE_RE.search(safety_text)
     return {
         "rubric_version": RUBRIC_VERSION,
         "score": score,
