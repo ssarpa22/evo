@@ -12,7 +12,7 @@
 
 **Integrado en `main` (EVO 0.2):** contrato JSON estricto, recepción idempotente de propuestas, CLI `proposal add/list/show`, finalización transaccional, lock compartido con recuperación y CI Windows/Linux con Python 3.12/3.13. PR #7 validado localmente con 41 tests y CI aprobada en los cuatro entornos.
 
-**En esta rama de desarrollo (EVO 0.5):** además del triage léxico `proposal evaluate`, se incorporan snapshots persistentes e inmutables (`proposal review/reviews`), decisiones humanas append-only (`proposal decide/decisions`) y borradores de planes experimentales (`proposal plan/plans`). SQLite migra de esquema v1 a v3 sin reemplazar los registros anteriores. Los planes requieren una decisión humana `accept`, quedan vinculados a la revisión exacta y no autorizan ejecución. Siguen pendientes el generador mock, el adaptador de generación Ollama y el laboratorio aislado de código.
+**Rama de lanzamiento EVO 1.0.0 (PR #10–#14, todavía sin integrar en `main`):** suma un runner con operación interna allowlisted (no ejecuta código de propuestas), evaluación de evidencia pareada, memoria local append-only con cadena SHA-256, flujo de trabajo con aprobación humana obligatoria y chequeo de release de solo lectura. El paquete se versiona como 1.0.0. Los PR están apilados y deben integrarse en orden. La suite completa de 269 tests pasó en Windows/Linux con Python 3.12/3.13. La ejecución de código arbitrario y el aislamiento real a nivel de sistema operativo siguen pendientes y bloqueados por diseño.
 
 ## Qué puede hacer hoy
 
@@ -22,13 +22,18 @@
 | Ejecutar benchmark sintético determinista | Implementado |
 | Evaluar candidatos en un holdout separado | Implementado; holdout fijo y sintético |
 | Registrar ciclos, experimentos, eventos y settings | Implementado |
-| Recuperar ciclos incompletos | Implementado; manual y con lock de proceso en esta rama |
+| Recuperar ciclos incompletos | Implementado; manual y con lock de proceso |
 | Validar y almacenar propuestas JSON | Implementado en esta rama |
 | Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
 | Generar propuestas con Ollama | Pendiente |
 | Triage determinista y explicable de propuestas | Implementado en esta rama; heurístico |
 | Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |
-| Borradores de planes experimentales con aceptación humana previa | Implementado en esta rama; SQLite v3; no ejecutables |
+| Borradores de planes experimentales con aceptación humana previa | Implementado; SQLite v3; no ejecutables |
+| Runner de experimentos | Implementado; solo una operación interna allowlisted, in-process; no es sandbox |
+| Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |
+| Memoria de evidencia append-only | Implementado; SQLite y cadena SHA-256 verificable, no inviolable |
+| Orquestación con aprobación humana | Implementado; máquina de estados explícita, sin scheduler ni ejecución automática |
+| Chequeo de release 1.0.0 | Implementado; API de solo lectura, no certificación de seguridad |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
