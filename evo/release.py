@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 1.3."""
+"""Read-only release-readiness checks for EVO 1.4."""
 from __future__ import annotations
 import sys
 import tempfile
