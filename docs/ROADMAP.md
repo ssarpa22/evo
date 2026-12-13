@@ -1,102 +1,129 @@
 # Hoja de ruta de EVO
 
-**Estado:** en desarrollo. Una fase se completa por evidencia verificable, no por calendario ni por cantidad de commits.
+**Estado:** desarrollo experimental. Una fase se completa por evidencia reproducible, no por calendario ni cantidad de commits.
 
 ## Fase 0 — Entorno
 
 - [x] Python 3.12.10 y Git verificados.
-- [x] Entorno virtual creado y ejecutable directo probado.
+- [x] Entorno virtual y ejecución directa probados.
 - [x] Hardware inicial documentado.
-- [x] Dependencias externas evitadas en el núcleo.
-
-**Aceptación:** cumplida para el entorno relevado.
+- [x] Núcleo sin dependencias externas.
 
 ## Fase 1 — Núcleo determinista
 
-- [x] CLI `init`, `doctor`, `cycle`, `status`, `history`.
-- [x] Persistencia SQLite de ciclos, experimentos, eventos y settings.
-- [x] Benchmark sintético determinista de política de reintentos.
-- [x] Búsqueda acotada de 72 candidatos.
+- [x] CLI de inicialización, diagnóstico, ciclos, estado e historial.
+- [x] SQLite para ciclos, experimentos, eventos y settings.
+- [x] Benchmark sintético de reintentos y búsqueda acotada de 72 políticas.
 - [x] Validación estricta de políticas y escenarios.
-- [x] Pesos normalizados para evitar overflow en la agregación.
-- [x] Suite local ampliada: 19 tests aprobados.
-- [ ] Recuperación manual de ciclos interrumpidos: implementación y CI en esta rama; falta validación local.
+- [x] Separación de escenarios de optimización y validación.
+- [x] Suite local reportada: 19 tests aprobados.
+- [x] Recuperación manual de ciclos interrumpidos.
+- [x] Prueba manual de recuperación reportada: un ciclo recuperado correctamente.
 
-**Aceptación:** núcleo v0.1 funcional en el equipo del usuario; no equivale a un sistema autónomo de mejora de código.
+**Límite:** no demuestra mejoras de software real ni de inteligencia.
 
-## Fase 1.5 — Generalización de la evaluación
+## Fase 1.5 — Integridad del motor (esta rama)
 
-- [x] Separar escenarios de optimización y validación.
-- [x] Elegir candidatos solo con métricas de optimización.
-- [x] Aceptar cambios solo si mejoran el conjunto de validación.
-- [x] Registrar métricas de ambos conjuntos en cada experimento.
-- [x] Ejecución local reportada: primer ciclo mejora holdout; segundo ciclo no cambia la política.
+- [x] Diseñar finalización atómica de experimento, setting, ciclo y evento.
+- [x] Rechazar finalización duplicada de ciclos.
+- [x] Compartir lock de sistema operativo entre ciclo y recuperación.
+- [x] Añadir tests de rollback y exclusión mutua.
+- [ ] CI Windows/Linux y Python 3.12/3.13 aprobada.
+- [ ] Prueba local completa aprobada.
 
-**Límite:** los dos conjuntos siguen siendo sintéticos y pequeños. La separación reduce el sobreajuste directo, pero no acredita rendimiento real ni generalización a tráfico externo.
+## Fase 2 — Contrato y memoria de propuestas (esta rama)
 
-## Fase 2 — Propuestas estructuradas
+- [x] Definir contrato JSON v1 con campos exactos.
+- [x] Limitar entrada a 64 KiB y longitudes de campos.
+- [x] Rechazar claves duplicadas, JSON no estándar y tipos inválidos.
+- [x] Calcular huella SHA-256 de contenido normalizado.
+- [x] Persistir propuestas de forma idempotente.
+- [x] Añadir CLI `proposal add/list/show`.
+- [x] Registrar recepción en eventos.
+- [ ] Validar localmente la nueva interfaz.
+- [ ] Publicar resultado de CI.
 
-- [ ] Definir esquema JSON versionado de propuestas.
-- [ ] Añadir validador estricto de esquema y límites de tamaño.
-- [ ] Registrar proveedor, modelo, versión de prompt/contrato, hipótesis y decisión.
+**Aceptación:** una propuesta externa se recibe y conserva como dato inerte, con trazabilidad y sin ejecución.
+
+## Fase 3 — Evaluación de propuestas
+
+- [ ] Implementar rúbrica determinista de completitud, alcance, riesgo y testabilidad.
+- [ ] Separar validez estructural de mérito técnico.
+- [ ] Registrar puntuaciones, razones y versión de rúbrica.
+- [ ] Permitir estados explícitos: received, reviewed, rejected, experiment-ready.
+- [ ] Rechazar criterios de éxito vagos o imposibles de medir.
+- [ ] Generar un plan de experimento sin ejecutar código.
+
+**Aceptación:** propuestas ordenadas por calidad de evidencia, no por persuasión del generador.
+
+## Fase 4 — Generación y mejora del proceso
+
 - [ ] Implementar generador mock determinista.
-- [ ] Probar propuestas válidas, malformadas, excesivas y contradictorias.
+- [ ] Probar varias hipótesis para un mismo problema.
+- [ ] Medir duplicados, validez, tiempo de revisión y tasa de propuestas comprobables.
+- [ ] Añadir aprendizaje de rechazos y prevención de ideas repetidas.
+- [ ] Incorporar ChatGPT manual como proveedor externo documentado.
+- [ ] Diseñar interfaz común de proveedores.
 
-**Aceptación:** una propuesta puede recibirse y registrarse como dato, validarse sin ejecutarse y evaluarse con criterios independientes.
+**Aceptación:** generar/recibir varias hipótesis no requiere intervención manual para validar formato, pero la decisión técnica permanece independiente.
 
-## Fase 3 — Generación local
+## Fase 5 — Generación local opcional
 
-- [x] Health check de Ollama mediante `GET /api/tags` (diagnóstico solamente).
-- [ ] Confirmar instalación y disponibilidad local de Ollama.
-- [ ] Medir un modelo pequeño: latencia, RAM, CPU, temperatura y estabilidad.
-- [ ] Implementar generación `/api/chat` con timeout y límites.
-- [ ] Validar estrictamente las respuestas; manejar errores, truncamiento y salida no JSON.
-- [ ] Mantener el núcleo funcional cuando Ollama no esté disponible.
+- [x] Health check de Ollama por `GET /api/tags` (solo diagnóstico).
+- [ ] Confirmar instalación y medir un modelo pequeño.
+- [ ] Implementar `/api/chat` con timeout, límite de contexto y salida.
+- [ ] Validar la respuesta contra contrato v1.
+- [ ] Registrar modelo, parámetros y duración.
+- [ ] Mantener modo sin modelo.
+- [ ] Un solo modelo y límite de recursos por defecto.
 
-**Aceptación:** una generación acotada produce una propuesta validable sin bloquear el equipo ni ejecutar instrucciones del modelo.
+**Aceptación:** un modelo local entrega una propuesta válida sin ejecutar herramientas ni bloquear el equipo.
 
-## Fase 4 — Laboratorio aislado
+## Fase 6 — Laboratorio de código aislado
 
-- [ ] Crear directorios o Git worktrees desechables por experimento.
-- [ ] Limitar archivos modificables y comandos permitidos.
-- [ ] Aplicar límites de tiempo, memoria y procesos.
-- [ ] Ejecutar pruebas en línea base y candidata con condiciones equivalentes.
-- [ ] Comparar resultados con criterios predefinidos.
-- [ ] Registrar diff, logs, métricas, decisión y motivo.
-- [ ] Probar rollback y recuperación tras interrupción.
-- [ ] Mantener aprobación humana antes de integrar código.
+- [ ] Worktree/directorio desechable por experimento.
+- [ ] Allowlist de rutas y comandos; nunca shell arbitrario del LLM.
+- [ ] Timeouts, límites de procesos, memoria y disco.
+- [ ] Pruebas equivalentes para baseline y candidata.
+- [ ] Evaluación con conjunto de regresión y holdout no consultado durante búsqueda.
+- [ ] Registro de diff, logs, entorno, métricas y artefactos.
+- [ ] Rollback probado y recuperación de experimentos interrumpidos.
+- [ ] Aprobación humana obligatoria para integrar cambios.
 
-**Aceptación:** demostrar una mejora útil y rechazar una regresión, manteniendo intacta la rama estable.
+**Aceptación:** demostrar mejora útil y rechazar regresiones sin alterar la rama estable.
 
-## Fase 5 — Observabilidad y operación
+## Fase 7 — Eficiencia y operación
 
-- [ ] Registrar latencia, CPU, RAM, temperatura y fallos.
-- [ ] Añadir pausa, cancelación y parada segura.
-- [ ] Añadir ejecución por evento o scheduler de baja frecuencia.
-- [ ] Recuperarse de procesos colgados e interrupciones.
-- [ ] Verificar límites en una jornada de pruebas.
+- [ ] Medir latencia, CPU, RAM, temperatura, consumo y duración.
+- [ ] Cachear resultados por hash de código, dataset y configuración.
+- [ ] Evitar repetir pruebas equivalentes.
+- [ ] Priorizar experimentos por valor esperado, costo y riesgo.
+- [ ] Pausa, cancelación y parada segura.
+- [ ] Scheduler activado por eventos y de baja frecuencia.
+- [ ] Backups y retención de base de datos.
 
-**Aceptación:** operación prolongada sin superar límites y con recuperación documentada.
+**Aceptación:** más hipótesis útiles comprobadas por hora sin exceder recursos ni aumentar regresiones.
 
-## Fase 6 — Evaluación sostenida
+## Fase 8 — Evaluación sostenida
 
-- [ ] Definir un conjunto estable de tareas representativas.
-- [ ] Ejecutar 100 ciclos controlados con límites.
-- [ ] Medir tasa de propuestas válidas, aceptación, regresiones, tiempo y recursos.
-- [ ] Revisar si las mejoras se mantienen en repeticiones.
-- [ ] Publicar un informe reproducible, incluidos rechazos y fallos.
+- [ ] Definir tareas representativas del dominio real.
+- [ ] Ejecutar 100 ciclos controlados y guardar rechazos.
+- [ ] Medir tasa de propuestas válidas, experimentables y aceptadas.
+- [ ] Medir regresiones, tiempo por etapa y recursos.
+- [ ] Repetir pruebas para estimar variabilidad.
+- [ ] Publicar informe reproducible.
 
-**Aceptación:** informe de 100 ciclos. No se exige que los 100 produzcan cambios; rechazar correctamente también cuenta como resultado.
+**Aceptación:** evidencia sostenida; no se exige que todos los ciclos acepten cambios.
 
-## Fuera del MVP
+## Fuera del alcance inicial
 
 - Modificar pesos de modelos alojados por terceros.
 - Entrenar modelos grandes en el hardware inicial.
-- Agentes con permisos irrestrictos.
-- Auto-merge, despliegues o acciones externas automáticas.
-- Gastos o APIs pagas obligatorias.
-- Inferencia cada segundo sin una tarea útil.
+- Ejecutar código arbitrario generado por un LLM.
+- Auto-merge, despliegue o acciones externas automáticas.
+- Dependencia obligatoria de APIs pagas.
+- Inferencia continua cada segundo.
 
 ## Regla de progreso
 
-No avanzar una fase por entusiasmo o por una demostración aislada. Cada fase debe dejar código probado, documentación precisa y resultados reproducibles. El generador propone; el evaluador independiente decide; una persona conserva el control de integración.
+No avanzar por entusiasmo ni maquillar métricas. Cada fase debe dejar código probado, documentación coherente, límites conocidos y resultados reproducibles. El generador propone; el evaluador independiente decide; una persona conserva el control de integración.
