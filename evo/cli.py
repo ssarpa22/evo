@@ -18,6 +18,7 @@ from .evaluation import evaluate_proposal
 from .experiment_planning import build_experiment_plan
 from .ollama import get_ollama_status
 from .proposals import MAX_PROPOSAL_BYTES, parse_proposal_json
+from .workflow_repository import WorkflowRepository
 
 
 def default_home() -> Path:
@@ -93,6 +94,31 @@ def build_parser() -> argparse.ArgumentParser:
         "plans", help="List immutable experiment plan drafts for one proposal."
     )
     plans_parser.add_argument("proposal_id", help="Proposal UUID.")
+
+    workflow_parser = commands.add_parser(
+        "workflow", help="Persist, resume, verify, and transfer proposal research workflows."
+    )
+    workflow_commands = workflow_parser.add_subparsers(dest="workflow_command", required=True)
+    workflow_start = workflow_commands.add_parser("start", help="Start or resume the workflow for the latest accepted plan.")
+    workflow_start.add_argument("proposal_id")
+    workflow_list = workflow_commands.add_parser("list", help="List persistent workflows.")
+    workflow_list.add_argument("--limit", type=int, default=50)
+    workflow_show = workflow_commands.add_parser("show", help="Show one workflow and its event history.")
+    workflow_show.add_argument("workflow_id")
+    workflow_transition = workflow_commands.add_parser("transition", help="Append a governed workflow transition.")
+    workflow_transition.add_argument("workflow_id")
+    workflow_transition.add_argument("target", choices=("reviewed", "accepted", "planned", "approved", "completed", "rejected", "blocked"))
+    workflow_transition.add_argument("--actor", required=True)
+    workflow_transition.add_argument("--rationale", required=True)
+    workflow_transition.add_argument("--human-approval", action="store_true")
+    workflow_transition.add_argument("--evidence-ref")
+    workflow_verify = workflow_commands.add_parser("verify", help="Verify the workflow event hash chain.")
+    workflow_verify.add_argument("workflow_id")
+    workflow_export = workflow_commands.add_parser("export", help="Export a verified workflow as JSON.")
+    workflow_export.add_argument("workflow_id")
+    workflow_export.add_argument("--file", type=Path, required=True)
+    workflow_import = workflow_commands.add_parser("import", help="Import a verified workflow whose source records exist locally.")
+    workflow_import.add_argument("--file", type=Path, required=True)
 
     commands.add_parser(
         "recover",
@@ -295,6 +321,54 @@ def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
     return 2
 
 
+def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
+    repository = WorkflowRepository(store.path)
+    try:
+        if args.workflow_command == "start":
+            record, created = repository.start(args.proposal_id)
+            print(json.dumps({"created": created, "workflow": record}, ensure_ascii=False, indent=2))
+            return 0
+        if args.workflow_command == "list":
+            print(json.dumps(repository.list(args.limit), ensure_ascii=False, indent=2))
+            return 0
+        if args.workflow_command == "show":
+            print(json.dumps(repository.get(args.workflow_id), ensure_ascii=False, indent=2))
+            return 0
+        if args.workflow_command == "transition":
+            record = repository.transition(
+                args.workflow_id, args.target, actor=args.actor, rationale=args.rationale,
+                human_approval=args.human_approval, evidence_ref=args.evidence_ref,
+            )
+            print(json.dumps(record, ensure_ascii=False, indent=2))
+            return 0
+        if args.workflow_command == "verify":
+            record = repository.get(args.workflow_id)
+            print(json.dumps({
+                "workflow_id": args.workflow_id,
+                "valid": record["history_valid"],
+                "state": record["state"],
+                "events_checked": len(record["events"]),
+            }, ensure_ascii=False, indent=2))
+            return 0 if record["history_valid"] else 1
+        if args.workflow_command == "export":
+            payload = repository.export(args.workflow_id)
+            args.file.parent.mkdir(parents=True, exist_ok=True)
+            args.file.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            print(f"Verified workflow exported: {args.file}")
+            return 0
+        if args.workflow_command == "import":
+            if args.file.stat().st_size > 1_000_000:
+                raise ValueError("workflow export exceeds the 1 MB limit")
+            payload = json.loads(args.file.read_text(encoding="utf-8"))
+            record, created = repository.import_record(payload)
+            print(json.dumps({"created": created, "workflow": record}, ensure_ascii=False, indent=2))
+            return 0
+    except (OSError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
+        print(f"Workflow operation rejected: {exc}", file=sys.stderr)
+        return 2
+    return 2
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -309,7 +383,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "doctor":
         return _print_doctor(args.home)
 
-    if args.command in {"cycle", "status", "history", "recover", "proposal"} and not store.path.exists():
+    if args.command in {"cycle", "status", "history", "recover", "proposal", "workflow"} and not store.path.exists():
         print("EVO is not initialized. Run: python -m evo init", file=sys.stderr)
         return 2
 
@@ -339,6 +413,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "proposal":
         return _handle_proposal(store, args)
+
+    if args.command == "workflow":
+        return _handle_workflow(store, args)
 
     if args.command == "recover":
         print(
