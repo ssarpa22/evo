@@ -220,6 +220,8 @@ def optimize_policy(
     """
     scenario_list = tuple(scenarios)
     validation_list = tuple(validation_scenarios)
+    if set(scenario_list) & set(validation_list):
+        raise ValueError("optimization and validation scenarios must not overlap")
     baseline_metrics = evaluate_policy(baseline, scenario_list)
     baseline_validation_metrics = evaluate_policy(baseline, validation_list)
     candidates = candidate_policies()
