@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 — 2026-12-13
+
+- Added a bounded child-process runner for the existing fixed, allowlisted experiment operation.
+- Added hard wall-timeout handling, reduced child environment, strict JSON IPC, and failure validation.
+- Added explicit documentation that process separation is not an OS sandbox.
+
+
 ## 1.2.0 — 2026-12-13
 
 - Added immutable measurement protocol manifests with canonical SHA-256 fingerprints.
