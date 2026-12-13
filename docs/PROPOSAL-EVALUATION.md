@@ -1,7 +1,7 @@
 # Evaluación determinista de propuestas
 
 **Rúbrica:** 1.0  
-**Estado:** implementada como triage de solo lectura. No aprueba ni ejecuta propuestas.
+**Estado:** rúbrica de triage implementada; la salida puede consultarse sin persistir o guardarse como snapshot inmutable. No aprueba ni ejecuta propuestas.
 
 ## Uso
 
@@ -9,7 +9,14 @@
 .\\.venv\\Scripts\\python.exe -m evo proposal evaluate ID_DE_PROPUESTA
 \`\`\`
 
-El comando devuelve JSON con una puntuación de 0 a 100, clasificación, dimensiones, pesos, advertencias y limitaciones. No modifica la propuesta, su estado, la configuración activa ni el historial de experimentos.
+El comando `evaluate` devuelve JSON con puntuación de 0 a 100, clasificación, dimensiones, pesos, advertencias y limitaciones, sin escribir historial. `review` calcula la misma rúbrica y persiste un snapshot identificado por propuesta, huella y versión. Repetir una revisión con la misma identidad devuelve el registro existente en vez de duplicarlo.
+
+```powershell
+.\.venv\Scripts\python.exe -m evo proposal review ID_DE_PROPUESTA
+.\.venv\Scripts\python.exe -m evo proposal reviews ID_DE_PROPUESTA
+```
+
+Los snapshots conservan el resultado completo y la fecha. Una nueva versión de rúbrica puede producir un snapshot separado; no sobrescribe la versión anterior.
 
 ## Dimensiones y pesos
 
@@ -36,4 +43,4 @@ Cada dimensión recibe de 0 a 4 puntos. La puntuación total pondera esas dimens
 
 La rúbrica es determinista y explicable, pero deliberadamente simple: usa señales léxicas, longitudes y patrones de texto. No entiende el dominio, no comprueba causalidad, no verifica hechos, no estima el impacto real y puede puntuar mal propuestas bien redactadas o en otros idiomas. Las señales de riesgo no sustituyen una auditoría de seguridad.
 
-Un puntaje alto no equivale a mérito técnico demostrado. La evaluación semántica asistida por modelo, la memoria de decisiones y la planificación experimental son etapas futuras. La versión de rúbrica forma parte del resultado porque cambiar heurísticas puede cambiar los puntajes.
+Un puntaje alto no equivale a mérito técnico demostrado. La evaluación semántica asistida por modelo y la planificación experimental siguen pendientes. La memoria de decisiones se registra por separado: requiere actor y justificación, exige al menos una revisión persistida y se asocia a la revisión más reciente. Los valores permitidos son `accept`, `reject` y `revise`. Cada decisión se agrega al historial; no modifica la propuesta ni concede permisos. La versión de rúbrica forma parte del resultado porque cambiar heurísticas puede cambiar los puntajes.
