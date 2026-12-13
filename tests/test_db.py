@@ -205,7 +205,7 @@ class StoreTests(unittest.TestCase):
                         "DELETE FROM proposal_decisions WHERE id = ?", (first["id"],)
                     )
 
-    def test_schema_v1_migrates_to_v2_without_losing_proposals(self):
+    def test_schema_v1_migrates_to_v3_without_losing_proposals(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
             store.initialize()
