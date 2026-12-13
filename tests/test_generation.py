@@ -80,7 +80,7 @@ class OllamaGeneratorTests(unittest.TestCase):
 
     def test_validates_model_timeout_and_keep_alive(self):
         for kwargs in (
-            {"model": ""}, {"model": "x" * 129}, {"timeout_seconds": 0},
+            {"model": ""}, {"model": "x" * 129}, {"model": "bad model"}, {"timeout_seconds": 0},
             {"timeout_seconds": 121}, {"timeout_seconds": True}, {"keep_alive": "1h"},
         ):
             model = kwargs.pop("model", "qwen")
