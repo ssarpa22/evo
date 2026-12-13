@@ -5,7 +5,8 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from evo.generation import (
-    GenerationError, MockProposalGenerator, OllamaProposalGenerator, _NoRedirect,
+    GenerationError, MockProposalGenerator, OllamaProposalGenerator,
+    OLLAMA_PROPOSAL_SCHEMA, _NoRedirect,
 )
 from evo.proposals import REQUIRED_FIELDS
 
@@ -100,7 +101,12 @@ class OllamaGeneratorTests(unittest.TestCase):
                          {"model", "prompt", "stream", "format", "keep_alive", "options"})
         request_data = json.loads(opener.request.data.decode())
         self.assertFalse(request_data["stream"])
-        self.assertEqual(request_data["format"], "json")
+        self.assertEqual(request_data["format"], OLLAMA_PROPOSAL_SCHEMA)
+        self.assertEqual(request_data["format"]["properties"]["scope"]["enum"],
+                         ["documentation", "tests", "benchmark", "runtime", "architecture"])
+        self.assertEqual(request_data["format"]["properties"]["validation_plan"]["minItems"], 1)
+        self.assertEqual(request_data["format"]["properties"]["validation_plan"]["maxItems"], 8)
+        self.assertFalse(request_data["format"]["additionalProperties"])
         self.assertEqual(request_data["keep_alive"], "0")
         self.assertIn("Repeated validation creates overhead.", request_data["prompt"])
         self.assertEqual(opener.timeout, 12)
@@ -155,6 +161,19 @@ class OllamaGeneratorTests(unittest.TestCase):
         self.assertIn("Return exactly one raw JSON object", prompt)
         self.assertIn("Do not propose shell commands", prompt)
         self.assertNotIn("tools", json.loads(opener.request.data.decode()))
+
+
+    def test_ollama_schema_requires_bounded_arrays_and_exact_fields(self):
+        schema = OLLAMA_PROPOSAL_SCHEMA
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(set(schema["required"]), REQUIRED_FIELDS)
+        for field in ("risks", "validation_plan"):
+            with self.subTest(field=field):
+                self.assertEqual(schema["properties"][field]["type"], "array")
+                self.assertEqual(schema["properties"][field]["minItems"], 1)
+                self.assertEqual(schema["properties"][field]["maxItems"], 8)
+        self.assertEqual(schema["properties"]["scope"]["enum"],
+                         ["documentation", "tests", "benchmark", "runtime", "architecture"])
 
 
 if __name__ == "__main__":

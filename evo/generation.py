@@ -20,6 +20,29 @@ MAX_PROBLEM_CHARS = 2_000
 MAX_MODEL_RESPONSE_BYTES = MAX_PROPOSAL_BYTES
 MAX_PROMPT_CHARS = 8_000
 
+OLLAMA_PROPOSAL_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "schema_version", "title", "problem", "hypothesis", "proposed_change",
+        "expected_benefit", "risks", "validation_plan", "scope", "created_by",
+    ],
+    "properties": {
+        "schema_version": {"type": "string", "const": "1.0"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        "problem": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "hypothesis": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "proposed_change": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "expected_benefit": {"type": "string", "minLength": 1, "maxLength": 1500},
+        "risks": {"type": "array", "minItems": 1, "maxItems": 8,
+                  "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+        "validation_plan": {"type": "array", "minItems": 1, "maxItems": 8,
+                            "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+        "scope": {"type": "string", "enum": ["documentation", "tests", "benchmark", "runtime", "architecture"]},
+        "created_by": {"type": "string", "minLength": 1, "maxLength": 80},
+    },
+}
+
 
 class GenerationError(RuntimeError):
     """A provider failed or returned invalid proposal data."""
@@ -143,7 +166,7 @@ Problem statement:
             "model": self.model,
             "prompt": self._prompt(normalized),
             "stream": False,
-            "format": "json",
+            "format": OLLAMA_PROPOSAL_SCHEMA,
             "keep_alive": self.keep_alive,
             "options": {"temperature": 0.2, "num_predict": 700},
         }
