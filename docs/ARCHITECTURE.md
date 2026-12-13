@@ -67,7 +67,9 @@ Debe crear un directorio o worktree desechable por experimento, limitar archivos
 
 ### Evaluador
 
-Debe comparar línea base y candidata con el mismo conjunto de pruebas y configuración. Los criterios se fijan antes de ejecutar el experimento. Una mejora en una métrica no compensa automáticamente una regresión crítica en seguridad, calidad o estabilidad.
+El benchmark actual ya separa escenarios de optimización y escenarios de validación. Los candidatos se ordenan únicamente con el primer conjunto; el motor conserva una política solo si supera el umbral de mejora en el conjunto de validación, que no participa en la selección. Ambos resultados se registran por experimento.
+
+Esta separación evita que la puntuación de selección sea también la única evidencia de aceptación. No garantiza generalización: los conjuntos siguen siendo sintéticos y diseñados manualmente. Para futuras evaluaciones de software, se requerirán pruebas de regresión independientes, métricas de calidad y límites de seguridad definidos antes del experimento.
 
 ### Políticas y permisos
 
