@@ -6,8 +6,19 @@ loop without allowing an LLM to modify or execute arbitrary source code.
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable
+
+
+def _is_finite_number(value: object) -> bool:
+    """Return whether value is a finite int/float, excluding bool."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 @dataclass(frozen=True)
@@ -17,10 +28,18 @@ class RetryPolicy:
     backoff_multiplier: float = 2.0
 
     def __post_init__(self) -> None:
+        if isinstance(self.max_retries, bool) or not isinstance(self.max_retries, int):
+            raise ValueError("max_retries must be an integer")
         if not 0 <= self.max_retries <= 8:
             raise ValueError("max_retries must be between 0 and 8")
+
+        if not _is_finite_number(self.base_delay_seconds):
+            raise ValueError("base_delay_seconds must be a finite number")
         if not 0.001 <= self.base_delay_seconds <= 2.0:
             raise ValueError("base_delay_seconds must be between 0.001 and 2.0")
+
+        if not _is_finite_number(self.backoff_multiplier):
+            raise ValueError("backoff_multiplier must be a finite number")
         if not 1.0 <= self.backoff_multiplier <= 5.0:
             raise ValueError("backoff_multiplier must be between 1.0 and 5.0")
 
@@ -29,10 +48,15 @@ class RetryPolicy:
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> "RetryPolicy":
+        if not isinstance(value, dict):
+            raise ValueError("retry policy must be a JSON object")
+        required = {"max_retries", "base_delay_seconds", "backoff_multiplier"}
+        if set(value) != required:
+            raise ValueError("retry policy contains missing or unexpected fields")
         return cls(
-            max_retries=int(value["max_retries"]),
-            base_delay_seconds=float(value["base_delay_seconds"]),
-            backoff_multiplier=float(value["backoff_multiplier"]),
+            max_retries=value["max_retries"],
+            base_delay_seconds=value["base_delay_seconds"],
+            backoff_multiplier=value["backoff_multiplier"],
         )
 
 
@@ -41,6 +65,16 @@ class Scenario:
     name: str
     failure_probability: float
     weight: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("scenario name must be a non-empty string")
+        if not _is_finite_number(self.failure_probability):
+            raise ValueError("failure_probability must be a finite number")
+        if not 0.0 <= self.failure_probability <= 1.0:
+            raise ValueError("failure_probability must be between 0 and 1")
+        if not _is_finite_number(self.weight) or self.weight <= 0:
+            raise ValueError("scenario weight must be a finite positive number")
 
 
 @dataclass(frozen=True)
@@ -86,20 +120,26 @@ def evaluate_policy(
     Score rewards successful completion and penalizes extra attempts and delay.
     This is a simulation metric, not a claim about production performance.
     """
+    if not isinstance(policy, RetryPolicy):
+        raise ValueError("policy must be a RetryPolicy")
+
     scenario_list = tuple(scenarios)
     if not scenario_list:
         raise ValueError("At least one benchmark scenario is required")
-    if any(not 0.0 <= item.failure_probability <= 1.0 for item in scenario_list):
-        raise ValueError("Failure probabilities must be between 0 and 1")
-    if any(item.weight <= 0 for item in scenario_list):
-        raise ValueError("Scenario weights must be positive")
+    if any(not isinstance(item, Scenario) for item in scenario_list):
+        raise ValueError("all benchmark scenarios must be Scenario instances")
 
-    total_weight = sum(item.weight for item in scenario_list)
+    # Normalize before summing so individually finite, very large weights do
+    # not overflow the denominator.
+    max_weight = max(item.weight for item in scenario_list)
+    normalized_weights = [item.weight / max_weight for item in scenario_list]
+    total_weight = sum(normalized_weights)
+
     success_total = 0.0
     attempts_total = 0.0
     wait_total = 0.0
 
-    for scenario in scenario_list:
+    for scenario, normalized_weight in zip(scenario_list, normalized_weights):
         probability = scenario.failure_probability
         retries = policy.max_retries
 
@@ -112,9 +152,9 @@ def evaluate_policy(
             for retry_index in range(1, retries + 1)
         )
 
-        success_total += success_probability * scenario.weight
-        attempts_total += expected_attempts * scenario.weight
-        wait_total += expected_wait * scenario.weight
+        success_total += success_probability * normalized_weight
+        attempts_total += expected_attempts * normalized_weight
+        wait_total += expected_wait * normalized_weight
 
     success_rate = success_total / total_weight
     expected_attempts = attempts_total / total_weight
@@ -124,6 +164,10 @@ def evaluate_policy(
         - 3.0 * (expected_attempts - 1.0)
         - 20.0 * expected_wait
     )
+
+    metrics = (score, success_rate, expected_attempts, expected_wait)
+    if not all(math.isfinite(value) for value in metrics):
+        raise ValueError("benchmark produced non-finite metrics")
 
     return PolicyMetrics(
         score=round(score, 6),

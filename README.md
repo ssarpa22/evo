@@ -1,68 +1,69 @@
 # EVO
 
-**EVO** es un proyecto personal y experimental para construir un sistema local de agentes capaz de observar su propio funcionamiento, detectar oportunidades de mejora, proponer cambios, probarlos en entornos aislados y conservar únicamente los que demuestren resultados mejores.
+**EVO** es un proyecto personal y experimental para construir un sistema local de experimentación y mejora de software basada en evidencia. La meta es que pueda observar resultados, formular hipótesis, probar cambios de forma aislada y conservar solo aquellos que superen evaluaciones independientes.
 
-El proyecto es independiente de Lazo Sur. Su objetivo es desarrollar una infraestructura personal de automatización y experimentación que pueda ampliarse progresivamente.
+> **Definición honesta:** EVO no modifica los pesos ni el entrenamiento interno de ChatGPT ni de otros modelos alojados. Puede llegar a mejorar el software que lo rodea —memoria, instrucciones, herramientas, procesos y selección de modelos— y experimentar con modelos locales. Cada mejora debe demostrarse con pruebas reproducibles.
 
-> **Definición honesta:** EVO no modifica los pesos ni el entrenamiento interno de ChatGPT. Puede mejorar el software que lo rodea —memoria, instrucciones, herramientas, procesos, evaluaciones y selección de modelos— y experimentar con modelos locales. Cada mejora debe demostrarse mediante pruebas reproducibles.
+## Estado real del proyecto
+
+**Implementado y probado localmente:** núcleo Python/SQLite v0.1, CLI, registro de ciclos y experimentos, benchmark sintético determinista, búsqueda acotada de 72 políticas y diagnóstico opcional de Ollama.
+
+**En validación:** primera propuesta manual asistida por ChatGPT, en una rama separada. El PR #2 sigue abierto y en borrador; todavía no debe considerarse integrado ni aprobado.
+
+**Todavía no implementado:** generación automática de hipótesis, integración de generación con Ollama, ejecución de cambios de código en sandbox, comparación de ramas candidatas, rollback automático y programación continua.
+
+Consultar el [auditoría de implementación y brechas](docs/IMPLEMENTATION-AUDIT.md) para distinguir código existente, evidencia y trabajo pendiente.
 
 ## Objetivos
 
 1. Mantener memoria e historial de ejecuciones.
-2. Ejecutar tareas mediante herramientas controladas.
-3. Medir calidad, fiabilidad, tiempo y consumo.
-4. Detectar problemas y formular hipótesis de mejora.
-5. Probar cambios en un entorno aislado.
-6. Comparar una versión candidata contra una versión estable.
-7. Incorporar o revertir cambios según resultados verificables.
+2. Recibir propuestas estructuradas de generadores intercambiables.
+3. Evaluar propuestas con criterios independientes del generador.
+4. Probar cambios en un entorno aislado y reproducible.
+5. Comparar candidatos contra una versión estable.
+6. Incorporar o revertir cambios bajo políticas explícitas.
+7. Medir calidad, fiabilidad, tiempo y consumo de recursos.
 
 ## Principios de diseño
 
-- **Mejora demostrable:** una modificación no es una mejora hasta superar criterios de evaluación definidos.
-- **Seguridad primero:** los experimentos no pueden modificar directamente la versión estable.
-- **Reversibilidad:** toda modificación debe quedar versionada y poder revertirse.
-- **Costo cero como objetivo inicial:** priorizar software libre y ejecución local; no depender de APIs pagas.
-- **Eficiencia:** no ejecutar inferencias continuamente sin una tarea útil.
-- **Transparencia:** registrar qué cambió, por qué, cómo se probó y qué resultado obtuvo.
-- **Control humano:** mantener aprobación humana para acciones externas, destructivas, sensibles o con costo.
+- **Mejora demostrable:** una modificación no es una mejora hasta superar criterios definidos antes del experimento.
+- **Seguridad primero:** ninguna propuesta escribe directamente sobre la versión estable.
+- **Reversibilidad:** registrar cambios, resultados y versión de origen.
+- **Costo cero como objetivo inicial:** priorizar software libre y ejecución local.
+- **Eficiencia:** no ejecutar inferencias sin una tarea útil.
+- **Transparencia:** registrar qué se propuso, qué se probó y por qué se aceptó o rechazó.
+- **Control humano:** exigir aprobación para cambios de código, permisos, red, dependencias y acciones externas.
 
-## Arquitectura prevista
+## Arquitectura objetivo
 
-| Componente | Responsabilidad |
+| Componente | Responsabilidad prevista |
 |---|---|
-| Orquestador | Coordinar ciclos y tareas |
-| Adaptador de modelos | Conectar modelos locales sin acoplar el sistema a uno solo |
-| Memoria | Guardar eventos, resultados, conocimiento y experimentos |
+| Orquestador | Coordinar tareas y ciclos con límites |
+| Adaptador de modelos | Conectar generadores locales o externos |
+| Memoria | Guardar eventos, propuestas, experimentos y resultados |
 | Observador | Medir funcionamiento y detectar anomalías |
-| Motor de experimentos | Proponer y ejecutar cambios aislados |
-| Evaluador | Comparar candidatos con pruebas reproducibles |
-| Registro de versiones | Conservar historial y permitir rollback |
+| Laboratorio | Probar cambios en un espacio aislado |
+| Evaluador | Comparar candidatos con criterios predefinidos |
 | Políticas | Limitar permisos, recursos y acciones |
 
-Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ROADMAP.md](docs/ROADMAP.md) y [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
+Esta tabla describe la arquitectura objetivo, no una lista de módulos ya implementados. Ver [Arquitectura](docs/ARCHITECTURE.md).
 
 ## Hardware inicial
 
-El primer entorno de desarrollo es una notebook con:
+El entorno de desarrollo relevado:
 
 - Intel Core i7-7500U (2 núcleos / 4 hilos).
 - 15,92 GB de RAM.
-- Intel HD Graphics 620, sin GPU dedicada para IA.
-- Windows 10 Home Single Language de 64 bits.
-- 170,23 GB libres en la unidad C: al relevar el equipo.
+- Intel HD Graphics 620; no se presupone aceleración de IA.
+- Windows 10 Home Single Language de 64 bits, versión 22H2 (build 19045).
 
-Este hardware permite desarrollar el núcleo, la memoria, las pruebas y la orquestación. La inferencia local será el principal límite de rendimiento; por eso se probarán modelos pequeños y ejecución secuencial.
+El núcleo Python/SQLite funciona en este equipo. La inferencia local todavía no fue medida y no debe asumirse que será rápida. Detalles: [Hardware](docs/HARDWARE-BASELINE.md).
 
-El relevamiento completo y el estado de las herramientas están en [docs/HARDWARE-BASELINE.md](docs/HARDWARE-BASELINE.md).
+## Ejecutar el prototipo
 
-## Ejecutar el primer prototipo
-
-Con Python 3.12 instalado, clonar el repositorio y entrar en la rama del prototipo:
+Con Python 3.12 y desde la carpeta del repositorio:
 
 ```powershell
-git clone https://github.com/ssarpa22/evo.git
-cd evo
-git checkout feat/evo-core-v0.1
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m evo init
 .\.venv\Scripts\python.exe -m evo doctor
@@ -72,57 +73,22 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m evo history
 ```
 
-No se necesitan paquetes externos. Los datos quedan en el directorio de datos del usuario (`%LOCALAPPDATA%\EVO` en Windows), no dentro del repositorio.
+Si el entorno virtual ya existe, no hace falta recrearlo. No es necesario activar el entorno: invocar directamente su ejecutable evita problemas de políticas de PowerShell.
 
-El primer experimento optimiza una política de reintentos sobre una carga **sintética y determinista**. Esto valida el ciclo de hipótesis, búsqueda acotada, evaluación, persistencia y rechazo de cambios sin darle al modelo permiso para editar o ejecutar código. No es todavía una mejora de la inteligencia del modelo ni una medición de rendimiento en producción.
+Los datos se guardan en `%LOCALAPPDATA%\EVO` en Windows, fuera del repositorio.
 
-Detalles: [docs/CORE-IMPLEMENTATION.md](docs/CORE-IMPLEMENTATION.md).
+## Qué demuestra el benchmark actual
 
-## Criterio de éxito del primer MVP
+El benchmark optimiza una política de reintentos sobre escenarios **sintéticos y deterministas**. La primera ejecución local reportada aceptó una configuración con mejor puntuación matemática y la segunda no encontró una alternativa superior.
 
-EVO podrá considerarse un prototipo funcional cuando pueda:
+Esto valida una parte acotada del ciclo de búsqueda, evaluación, persistencia y rechazo. No mide rendimiento de producción, calidad de un agente ni inteligencia de un LLM.
 
-- iniciar y finalizar ciclos sin intervención constante;
-- guardar eventos y resultados de forma persistente;
-- ejecutar una batería de pruebas reproducible;
-- generar una propuesta de cambio;
-- probarla en aislamiento;
-- rechazar cambios que fallen o no mejoren los indicadores;
-- conservar un informe de cada experimento;
-- recuperarse de una ejecución fallida sin dañar la versión estable.
+## Criterio de éxito del MVP
 
-El primer objetivo operativo será completar **100 ciclos de experimentación controlados**, no realizar 100 modificaciones arbitrarias.
-
-## Estado actual
-
-**Fase:** prototipo de núcleo implementado en la rama `feat/evo-core-v0.1`; pendiente de ejecución y verificación en la notebook.
-
-- [x] Repositorio creado.
-- [x] Hardware inicial relevado.
-- [x] Git disponible.
-- [ ] Python instalado y verificado.
-- [ ] Motor local instalado y evaluado.
-- [x] CLI y orquestador iniciales (implementados; ejecución local pendiente).
-- [x] Memoria SQLite y registro de eventos (implementados; ejecución local pendiente).
-- [x] Benchmark determinista y búsqueda acotada de políticas (implementados; validar en Windows).
-- [x] Pruebas unitarias escritas (pendiente confirmar resultado local/CI).
-- [x] Comprobación de disponibilidad del servidor Ollama (solo health check; generación todavía no integrada).
-- [ ] Laboratorio de experimentos.
-- [ ] Ciclo programado y monitorizado.
+El MVP se considerará funcional cuando pueda recibir una propuesta estructurada, validarla, ejecutarla en un laboratorio aislado, compararla con una línea base, registrar la decisión y conservar la versión estable ante cualquier fallo. Los criterios deben definirse antes de cada experimento.
 
 ## Límites de seguridad
 
-En las primeras versiones EVO no tendrá permiso para:
-
-- modificar su versión estable directamente;
-- ejecutar comandos arbitrarios fuera de un espacio de trabajo autorizado;
-- leer secretos, contraseñas o claves privadas;
-- realizar compras, contratar servicios o generar gastos;
-- publicar mensajes, modificar servicios externos o desplegar a producción sin aprobación;
-- desactivar sus registros, evaluaciones o controles de seguridad.
-
-Las capacidades se ampliarán de manera gradual y con pruebas.
-
-## Filosofía
+En las primeras versiones EVO no tendrá permiso para modificar directamente la rama estable, ejecutar comandos arbitrarios, leer secretos, publicar mensajes, realizar compras, generar gastos, desplegar a producción ni desactivar sus propios controles. Las propuestas de modelos son datos no confiables; el generador nunca decide su propia aceptación.
 
 **EVO no debe afirmar que mejoró: debe demostrarlo.**

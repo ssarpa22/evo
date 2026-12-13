@@ -1,79 +1,94 @@
-# Hoja de ruta
+# Hoja de ruta de EVO
 
-**Estado:** propuesta inicial. Las fases se completan por criterios de aceptación, no por calendario.
+**Estado:** en desarrollo. Una fase se completa por evidencia verificable, no por calendario ni por cantidad de commits.
 
-## Fase 0 — Preparar el entorno
+## Fase 0 — Entorno
 
-- [ ] Instalar una versión compatible de Python y verificar el lanzador.
-- [x] Verificar Git.
-- [ ] Crear entorno virtual de Python.
-- [x] Definir estructura del proyecto y dependencias mínimas (sin dependencias externas).
-- [x] Registrar configuración y pruebas iniciales.
+- [x] Python 3.12.10 y Git verificados.
+- [x] Entorno virtual creado y ejecutable directo probado.
+- [x] Hardware inicial documentado.
+- [x] Dependencias externas evitadas en el núcleo.
 
-**Aceptación:** el proyecto se ejecuta localmente desde un entorno reproducible y los tests básicos pasan.
+**Aceptación:** cumplida para el entorno relevado.
 
 ## Fase 1 — Núcleo determinista
 
-- [x] CLI con comandos de diagnóstico y ejecución de ciclos (implementada; ejecución local pendiente).
-- [x] Orquestador sencillo (implementado; ejecución local pendiente).
-- [x] Registro de eventos y experimentos en SQLite (implementado; ejecución local pendiente).
-- [x] Métricas de puntuación y resultados del benchmark sintético (implementadas; no son métricas de producción).
-- [ ] Adaptador de modelo simulado para poder probar sin IA (el benchmark determinista cubre el primer ciclo, pero aún no existe una interfaz mock de modelo).
-- [x] Pruebas unitarias escritas (pendiente ejecución local y CI).
+- [x] CLI `init`, `doctor`, `cycle`, `status`, `history`.
+- [x] Persistencia SQLite de ciclos, experimentos, eventos y settings.
+- [x] Benchmark sintético determinista de política de reintentos.
+- [x] Búsqueda acotada de 72 candidatos.
+- [x] Ejecución local reportada: un candidato aceptado y un segundo ciclo sin cambios.
+- [x] Seis tests base aprobados localmente en la rama inicial.
 
-**Aceptación:** el código del primer ciclo está implementado. La fase no se considera aceptada hasta ejecutar los tests en Windows, verificar persistencia y probar recuperación de fallos.
+**Pendiente de robustez:** validar entradas de escenarios, fallos de almacenamiento, ciclos interrumpidos y límites de datos persistidos.
 
-## Fase 2 — Modelo local
+**Aceptación:** núcleo v0.1 funcional en el equipo del usuario; no equivale a un sistema autónomo de mejora de código.
 
-- [x] Implementar comprobación local de Ollama con timeout y manejo de errores (health check solamente).
-- [ ] Confirmar que el servidor Ollama se encuentra activo en la notebook.
-- [ ] Descargar un modelo pequeño después de evaluar opciones actuales.
-- [ ] Medir latencia, memoria y estabilidad.
-- [ ] Implementar adaptador de generación con timeout y manejo de errores.
-- [ ] Mantener el núcleo funcional cuando el modelo no está disponible.
+## Fase 2 — Propuestas estructuradas
 
-**Aceptación:** ejecutar tareas acotadas con el modelo local sin bloquear el equipo ni comprometer el resto del sistema.
+- [x] Primera revisión manual asistida por ChatGPT documentada.
+- [x] Propuesta de endurecimiento de `RetryPolicy` implementada en rama separada.
+- [ ] Ejecutar suite ampliada local y confirmar CI del head actual.
+- [ ] Definir esquema JSON versionado de propuestas.
+- [ ] Añadir validador estricto de esquema y límites de tamaño.
+- [ ] Registrar proveedor, modelo, versión de prompt/contrato, hipótesis y decisión.
+- [ ] Implementar generador mock determinista.
 
-## Fase 3 — Laboratorio de experimentación
+**Aceptación:** una propuesta puede recibirse y registrarse como dato, validarse sin ejecutarse y evaluarse con criterios independientes.
 
-- [ ] Crear directorios aislados por experimento.
-- [ ] Definir formato de hipótesis y propuesta.
-- [ ] Ejecutar pruebas sobre versión estable y candidata.
-- [ ] Comparar métricas con criterios previos.
-- [ ] Registrar aceptación, rechazo y motivo.
-- [ ] Añadir restauración desde una versión conocida.
+## Fase 3 — Generación local
 
-**Aceptación:** demostrar al menos un cambio útil y rechazar al menos un cambio que empeore una prueba.
+- [x] Health check de Ollama mediante `GET /api/tags` (diagnóstico solamente).
+- [ ] Confirmar instalación y disponibilidad local de Ollama.
+- [ ] Medir un modelo pequeño: latencia, RAM, CPU, temperatura y estabilidad.
+- [ ] Implementar generación `/api/chat` con timeout y límites.
+- [ ] Validar estrictamente las respuestas; manejar errores, truncamiento y salida no JSON.
+- [ ] Mantener el núcleo funcional cuando Ollama no esté disponible.
 
-## Fase 4 — Ciclo programado
+**Aceptación:** una generación acotada produce una propuesta validable sin bloquear el equipo ni ejecutar instrucciones del modelo.
 
-- [ ] Incorporar ejecución periódica o por eventos.
-- [ ] Añadir límites de CPU, memoria, tiempo y concurrencia.
-- [ ] Añadir pausa manual y parada segura.
-- [ ] Registrar informes de cada ciclo.
-- [ ] Usar el Programador de tareas de Windows solo después de validar el modo manual.
+## Fase 4 — Laboratorio aislado
 
-**Aceptación:** permanecer activo durante una jornada de pruebas, recuperarse de errores controlados y no exceder límites configurados.
+- [ ] Crear directorios o Git worktrees desechables por experimento.
+- [ ] Limitar archivos modificables y comandos permitidos.
+- [ ] Aplicar límites de tiempo, memoria y procesos.
+- [ ] Ejecutar pruebas en línea base y candidata con condiciones equivalentes.
+- [ ] Comparar resultados con criterios predefinidos.
+- [ ] Registrar diff, logs, métricas, decisión y motivo.
+- [ ] Probar rollback y recuperación tras interrupción.
+- [ ] Mantener aprobación humana antes de integrar código.
 
-## Fase 5 — Evaluación sostenida
+**Aceptación:** demostrar una mejora útil y rechazar una regresión, manteniendo intacta la rama estable.
 
-- [ ] Definir un conjunto estable de tareas de evaluación.
-- [ ] Ejecutar 100 ciclos controlados.
-- [ ] Medir tasa de éxito, regresiones, tiempo y recursos.
-- [ ] Revisar si las mejoras se mantienen en varias ejecuciones.
-- [ ] Documentar limitaciones y decidir la siguiente etapa.
+## Fase 5 — Observabilidad y operación
 
-**Aceptación:** informe reproducible de 100 ciclos, incluyendo experimentos aceptados, rechazados, errores y regresiones. No se exige que los 100 produzcan cambios: rechazar una mala mejora también es un resultado correcto.
+- [ ] Registrar latencia, CPU, RAM, temperatura y fallos.
+- [ ] Añadir pausa, cancelación y parada segura.
+- [ ] Añadir ejecución por evento o scheduler de baja frecuencia.
+- [ ] Recuperarse de procesos colgados e interrupciones.
+- [ ] Verificar límites en una jornada de pruebas.
+
+**Aceptación:** operación prolongada sin superar límites y con recuperación documentada.
+
+## Fase 6 — Evaluación sostenida
+
+- [ ] Definir un conjunto estable de tareas representativas.
+- [ ] Ejecutar 100 ciclos controlados con límites.
+- [ ] Medir tasa de propuestas válidas, aceptación, regresiones, tiempo y recursos.
+- [ ] Revisar si las mejoras se mantienen en repeticiones.
+- [ ] Publicar un informe reproducible, incluidos rechazos y fallos.
+
+**Aceptación:** informe de 100 ciclos. No se exige que los 100 produzcan cambios; rechazar correctamente también cuenta como resultado.
 
 ## Fuera del MVP
 
-- Entrenar o ajustar pesos de modelos grandes.
-- Modificar modelos alojados por terceros.
+- Modificar pesos de modelos alojados por terceros.
+- Entrenar modelos grandes en el hardware inicial.
 - Agentes con permisos irrestrictos.
-- Despliegues o acciones externas automáticas.
-- Gastos, suscripciones o uso de APIs pagas.
-- Ejecución de inferencias cada segundo sin una tarea útil.
+- Auto-merge, despliegues o acciones externas automáticas.
+- Gastos o APIs pagas obligatorias.
+- Inferencia cada segundo sin una tarea útil.
 
 ## Regla de progreso
 
-Cada fase debe dejar código probado, documentación y una forma de reproducir sus resultados. No se avanza solo porque una demostración parezca funcionar.
+No avanzar una fase por entusiasmo o por una demostración aislada. Cada fase debe dejar código probado, documentación precisa y resultados reproducibles. El generador propone; el evaluador independiente decide; una persona conserva el control de integración.
