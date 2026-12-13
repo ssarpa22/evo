@@ -144,6 +144,8 @@ def evaluate_proposal(payload: dict[str, Any]) -> dict[str, Any]:
         warnings.append("Expected benefit has no obvious metric or measurable signal.")
     if validation_score < 3:
         warnings.append("Validation plan lacks enough explicit observable checks.")
+    if risk_score < 2:
+        warnings.append("Risk handling is weak; describe a concrete mitigation, rollback, or fallback.")
     if _UNSAFE_RE.search(change):
         warnings.append("Proposed change contains execution-related terms; require security review.")
     if len(change_words) > 60:
