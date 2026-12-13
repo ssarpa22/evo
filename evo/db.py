@@ -306,6 +306,96 @@ class Store:
             )
             return int(cursor.lastrowid)
 
+    def complete_experiment_cycle(
+        self,
+        cycle_id: int,
+        *,
+        name: str,
+        baseline: dict[str, Any],
+        candidate: dict[str, Any],
+        metrics: dict[str, Any],
+        accepted: bool,
+        baseline_score: float,
+        candidate_score: float,
+        summary: str,
+        setting_key: str | None = None,
+        setting_value: Any = None,
+    ) -> int:
+        """Commit the experiment, optional setting, cycle, and event atomically."""
+        encoded_baseline = json.dumps(
+            baseline, ensure_ascii=False, allow_nan=False
+        )
+        encoded_candidate = json.dumps(
+            candidate, ensure_ascii=False, allow_nan=False
+        )
+        encoded_metrics = json.dumps(
+            metrics, ensure_ascii=False, allow_nan=False
+        )
+        encoded_setting = (
+            json.dumps(setting_value, ensure_ascii=False, allow_nan=False)
+            if accepted and setting_key is not None
+            else None
+        )
+        with self.connection() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO experiments
+                    (cycle_id, name, baseline_json, candidate_json,
+                     metrics_json, accepted, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    cycle_id, name, encoded_baseline, encoded_candidate,
+                    encoded_metrics, int(accepted), utc_now(),
+                ),
+            )
+            if encoded_setting is not None and setting_key is not None:
+                connection.execute(
+                    """
+                    INSERT INTO settings (key, value_json, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET
+                        value_json = excluded.value_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (setting_key, encoded_setting, utc_now()),
+                )
+            finished = connection.execute(
+                """
+                UPDATE cycles
+                SET finished_at = ?, status = 'completed',
+                    baseline_score = ?, candidate_score = ?,
+                    accepted = ?, summary = ?
+                WHERE id = ? AND status = 'running'
+                """,
+                (
+                    utc_now(), baseline_score, candidate_score,
+                    int(accepted), summary, cycle_id,
+                ),
+            )
+            if finished.rowcount != 1:
+                raise ValueError(f"cycle {cycle_id} is missing or no longer running")
+            connection.execute(
+                """
+                INSERT INTO events
+                    (occurred_at, level, event_type, message, details_json)
+                VALUES (?, 'INFO', 'cycle_completed', ?, ?)
+                """,
+                (
+                    utc_now(),
+                    summary,
+                    json.dumps(
+                        {
+                            "cycle_id": cycle_id,
+                            "accepted": accepted,
+                            "experiment_id": int(cursor.lastrowid),
+                        },
+                        ensure_ascii=False,
+                    ),
+                ),
+            )
+            return int(cursor.lastrowid)
+
     def get_setting(self, key: str, default: Any = None) -> Any:
         with self.connection() as connection:
             row = connection.execute(
