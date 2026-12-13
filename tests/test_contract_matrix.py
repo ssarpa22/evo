@@ -103,7 +103,7 @@ for field in (*TEXT_LIMITS.keys(), "risks", "validation_plan"):
 
 def test_rejects_invalid_utf8_bytes(self):
     with self.assertRaisesRegex(ValueError, "valid UTF-8"):
-        parse_proposal_json(b"\\xff\\xfe")
+        parse_proposal_json(b"\xff\xfe")
 ProposalContractMatrixTests.test_rejects_invalid_utf8_bytes = test_rejects_invalid_utf8_bytes
 
 def test_rejects_non_text_input(self):
