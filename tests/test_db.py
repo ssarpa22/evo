@@ -211,6 +211,9 @@ class StoreTests(unittest.TestCase):
             store.initialize()
             saved, _ = store.save_proposal(proposal())
             with store.connection() as connection:
+                connection.execute("DROP TRIGGER experiment_plans_no_update")
+                connection.execute("DROP TRIGGER experiment_plans_no_delete")
+                connection.execute("DROP TABLE experiment_plans")
                 connection.execute("DROP TRIGGER proposal_reviews_no_update")
                 connection.execute("DROP TRIGGER proposal_reviews_no_delete")
                 connection.execute("DROP TRIGGER proposal_decisions_no_update")
@@ -257,9 +260,11 @@ class StoreTests(unittest.TestCase):
                 proposal_id, decision="accept", actor="human", rationale="Ready for design."
             )
             plan = {
+                "proposal_id": proposal_id,
                 "proposal_fingerprint": saved["fingerprint"],
                 "review_id": review["id"],
                 "decision_id": decision["id"],
+                "status": "draft",
                 "execution_authorized": False,
                 "measurement": {"baseline": None, "success_threshold": None},
             }
