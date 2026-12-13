@@ -1,7 +1,7 @@
 # Contrato de propuestas EVO v1
 
 **Versión:** 1.0  
-**Estado:** implementado para recepción, validación y persistencia. La evaluación automática de contenido todavía no está implementada.
+**Estado:** recepción, validación y persistencia implementadas. La evaluación de contenido es un triage léxico versionado; sus snapshots y decisiones humanas se documentan en `PROPOSAL-EVALUATION.md`.
 
 ## Propósito
 
@@ -61,7 +61,7 @@ La huella no prueba autoría ni confianza: solo identifica contenido equivalente
 
 ## Estados
 
-Una propuesta nueva queda en estado `received`. No se debe interpretar como aprobada, evaluada, segura ni lista para ejecución. Las transiciones de revisión y experimentación todavía no están expuestas por la CLI.
+Una propuesta nueva queda en estado `received`. No se debe interpretar como aprobada, evaluada, segura ni lista para ejecución. Las evaluaciones persistidas y decisiones humanas se almacenan como historial separado; no cambian este estado. Ninguna decisión autoriza ejecución.
 
 ## Frontera de confianza
 
