@@ -282,12 +282,13 @@ class WorkflowRepository:
                 raise ValueError(f"workflow {field} must be a positive integer")
         if record["state"] not in STATES or record["history_valid"] is not True:
             raise ValueError("invalid workflow state or integrity marker")
-        event_fields = {"sequence", "previous_hash", "event_hash", "from_state", "to_state",
+        event_fields = {"workflow_id", "sequence", "previous_hash", "event_hash", "from_state", "to_state",
                         "actor", "rationale", "evidence_ref", "created_at"}
         for event in record["events"]:
             if not isinstance(event, dict) or set(event) != event_fields:
                 raise ValueError("invalid workflow event shape")
-            if (isinstance(event["sequence"], bool) or not isinstance(event["sequence"], int)
+            if (event["workflow_id"] != record["workflow_id"]
+                    or isinstance(event["sequence"], bool) or not isinstance(event["sequence"], int)
                     or not isinstance(event["actor"], str) or not event["actor"].strip()
                     or not isinstance(event["rationale"], str) or not event["rationale"].strip()
                     or not isinstance(event["created_at"], str)
