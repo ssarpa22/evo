@@ -82,6 +82,8 @@ def _string_list(payload: dict[str, Any], field: str) -> tuple[str, ...]:
             raise ValueError(f"{field}[{index}] must not be empty")
         if len(item) > 500:
             raise ValueError(f"{field}[{index}] exceeds 500 characters")
+        if any(ord(char) < 32 and char not in "\\n\\r\\t" for char in item):
+            raise ValueError(f"{field}[{index}] contains unsupported control characters")
         normalized.append(item)
     return tuple(normalized)
 
@@ -137,8 +139,13 @@ def parse_proposal_json(raw: str | bytes) -> Proposal:
             raise ValueError("proposal must be valid UTF-8") from exc
     elif not isinstance(raw, str):
         raise ValueError("proposal input must be UTF-8 text")
-    elif len(raw.encode("utf-8")) > MAX_PROPOSAL_BYTES:
-        raise ValueError("proposal exceeds the 64 KiB size limit")
+    else:
+        try:
+            encoded_input = raw.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("proposal contains invalid Unicode") from exc
+        if len(encoded_input) > MAX_PROPOSAL_BYTES:
+            raise ValueError("proposal exceeds the 64 KiB size limit")
 
     try:
         payload = json.loads(
@@ -180,7 +187,11 @@ def parse_proposal_json(raw: str | bytes) -> Proposal:
     canonical_json = json.dumps(
         canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
-    fingerprint = hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
+    try:
+        canonical_bytes = canonical_json.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("proposal contains invalid Unicode") from exc
+    fingerprint = hashlib.sha256(canonical_bytes).hexdigest()
 
     return Proposal(
         proposal_id=str(uuid.uuid4()),
