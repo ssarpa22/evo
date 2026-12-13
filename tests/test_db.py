@@ -137,6 +137,14 @@ class StoreTests(unittest.TestCase):
             self.assertIsNone(store.get_setting("active"))
             self.assertEqual(store.recent_cycles()[0]["status"], "running")
 
+    def test_initialize_refuses_a_newer_database_schema(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = Store(Path(temp_dir) / "evo.sqlite3")
+            with store.connection() as connection:
+                connection.execute("PRAGMA user_version = 99")
+            with self.assertRaisesRegex(RuntimeError, "newer than this EVO build"):
+                store.initialize()
+
     def test_proposal_limit_is_validated(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
