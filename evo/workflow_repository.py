@@ -6,13 +6,14 @@ It never schedules work or executes proposal content.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
 import uuid
-from typing import Any
+from typing import Any, Iterator
 
 GENESIS = "0" * 64
 SCHEMA_VERSION = 1
@@ -47,16 +48,24 @@ class WorkflowRepository:
     def __init__(self, database_path: str | Path):
         self.path = Path(database_path)
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.path, timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 5000")
-        return connection
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS evo_workflow_meta (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -103,7 +112,7 @@ class WorkflowRepository:
     def start(self, proposal_id: str) -> tuple[dict[str, Any], bool]:
         """Start or return the workflow for the latest accepted plan of a proposal."""
         self.initialize()
-        with self._connect() as connection:
+        with self._connection() as connection:
             proposal = connection.execute(
                 "SELECT fingerprint FROM proposals WHERE proposal_id=?", (proposal_id,)
             ).fetchone()
@@ -182,14 +191,14 @@ class WorkflowRepository:
 
     def get(self, workflow_id: str) -> dict[str, Any]:
         self.initialize()
-        with self._connect() as connection:
+        with self._connection() as connection:
             return self._record(connection, workflow_id)
 
     def list(self, limit: int = 50) -> list[dict[str, Any]]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
             raise ValueError("workflow limit must be between 1 and 200")
         self.initialize()
-        with self._connect() as connection:
+        with self._connection() as connection:
             ids = connection.execute(
                 "SELECT workflow_id FROM research_workflows ORDER BY created_at DESC, workflow_id LIMIT ?",
                 (limit,)
@@ -213,7 +222,7 @@ class WorkflowRepository:
             raise ValueError("completion requires an evidence_ref")
         if target != "completed" and evidence_ref is not None:
             raise ValueError("evidence_ref is only valid when completing a workflow")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             record = self._record(connection, workflow_id)
             if not record["history_valid"]:
@@ -262,7 +271,7 @@ class WorkflowRepository:
         if record["history_valid"] is not True or not self._verify_record(record):
             raise ValueError("workflow export failed integrity verification")
         self.initialize()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute(
                 "SELECT workflow_id FROM research_workflows WHERE workflow_id=?",
