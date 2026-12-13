@@ -139,7 +139,6 @@ class ProposalCliTests(unittest.TestCase):
                 )
             self.assertEqual(json.loads(decision_history.getvalue())[0]["decision"], "revise")
             self.assertEqual(store.get_proposal(proposal_id)["status"], "received")
-            self.assertEqual(store.status()["experiment_plans"], 1)
 
     def test_decision_command_requires_a_persisted_review(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -211,6 +210,7 @@ class ProposalCliTests(unittest.TestCase):
                 self.assertEqual(main(["--home", str(home), "proposal", "plans", proposal_id]), 0)
             self.assertEqual(len(json.loads(plans.getvalue())), 1)
             self.assertEqual(store.get_proposal(proposal_id)["status"], "received")
+            self.assertEqual(store.status()["experiment_plans"], 1)
 
     def test_duplicate_proposal_is_reported_without_extra_record(self):
         with tempfile.TemporaryDirectory() as temp_dir:
