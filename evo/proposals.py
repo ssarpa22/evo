@@ -82,7 +82,7 @@ def _string_list(payload: dict[str, Any], field: str) -> tuple[str, ...]:
             raise ValueError(f"{field}[{index}] must not be empty")
         if len(item) > 500:
             raise ValueError(f"{field}[{index}] exceeds 500 characters")
-        if any(ord(char) < 32 and char not in "\\n\\r\\t" for char in item):
+        if any(ord(char) < 32 and char not in "\n\r\t" for char in item):
             raise ValueError(f"{field}[{index}] contains unsupported control characters")
         normalized.append(item)
     return tuple(normalized)
