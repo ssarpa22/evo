@@ -85,6 +85,82 @@ class ProposalCliTests(unittest.TestCase):
             self.assertIn("rubric_version", report)
             self.assertEqual(Store(home / "evo.sqlite3").status(), before)
 
+    def test_review_and_decision_commands_preserve_proposal_status(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            home = Path(temp_dir) / "home"
+            source = Path(temp_dir) / "proposal.json"
+            source.write_text(json.dumps(valid_payload()), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "init"]), 0)
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "add", "--file", str(source)]),
+                    0,
+                )
+            store = Store(home / "evo.sqlite3")
+            proposal_id = store.recent_proposals(1)[0]["proposal_id"]
+            reviewed = io.StringIO()
+            with redirect_stdout(reviewed):
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "review", proposal_id]), 0
+                )
+            review = json.loads(reviewed.getvalue())
+            self.assertTrue(review["created"])
+            self.assertEqual(review["result"]["rubric_version"], "1.0")
+
+            repeated = io.StringIO()
+            with redirect_stdout(repeated):
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "review", proposal_id]), 0
+                )
+            self.assertFalse(json.loads(repeated.getvalue())["created"])
+
+            decisions = io.StringIO()
+            with redirect_stdout(decisions):
+                self.assertEqual(
+                    main([
+                        "--home", str(home), "proposal", "decide", proposal_id, "revise",
+                        "--actor", "human", "--rationale", "Add a measurable rollback test.",
+                    ]),
+                    0,
+                )
+            self.assertIn("Human decision recorded", decisions.getvalue())
+
+            review_history = io.StringIO()
+            with redirect_stdout(review_history):
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "reviews", proposal_id]), 0
+                )
+            self.assertEqual(len(json.loads(review_history.getvalue())), 1)
+
+            decision_history = io.StringIO()
+            with redirect_stdout(decision_history):
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "decisions", proposal_id]), 0
+                )
+            self.assertEqual(json.loads(decision_history.getvalue())[0]["decision"], "revise")
+            self.assertEqual(store.get_proposal(proposal_id)["status"], "received")
+
+    def test_decision_command_requires_a_persisted_review(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            home = Path(temp_dir) / "home"
+            source = Path(temp_dir) / "proposal.json"
+            source.write_text(json.dumps(valid_payload()), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "init"]), 0)
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "add", "--file", str(source)]),
+                    0,
+                )
+            proposal_id = Store(home / "evo.sqlite3").recent_proposals(1)[0]["proposal_id"]
+            errors = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(errors):
+                result = main([
+                    "--home", str(home), "proposal", "decide", proposal_id, "accept",
+                    "--actor", "human", "--rationale", "Ready for experiment design.",
+                ])
+            self.assertEqual(result, 2)
+            self.assertIn("must be reviewed", errors.getvalue())
+
     def test_duplicate_proposal_is_reported_without_extra_record(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             home = Path(temp_dir) / "home"
