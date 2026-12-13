@@ -829,6 +829,15 @@ class Store:
             events = connection.execute(
                 "SELECT COUNT(*) AS total FROM events"
             ).fetchone()
+            reviews = connection.execute(
+                "SELECT COUNT(*) AS total FROM proposal_reviews"
+            ).fetchone()
+            decisions = connection.execute(
+                "SELECT COUNT(*) AS total FROM proposal_decisions"
+            ).fetchone()
+            plans = connection.execute(
+                "SELECT COUNT(*) AS total FROM experiment_plans"
+            ).fetchone()
         return {
             "cycles": int(cycles["total"] or 0),
             "accepted_cycles": int(cycles["accepted"] or 0),
@@ -836,6 +845,9 @@ class Store:
             "interrupted_cycles": int(cycles["interrupted"] or 0),
             "experiments": int(experiments["total"] or 0),
             "proposals": int(proposals["total"] or 0),
+            "proposal_reviews": int(reviews["total"] or 0),
+            "proposal_decisions": int(decisions["total"] or 0),
+            "experiment_plans": int(plans["total"] or 0),
             "events": int(events["total"] or 0),
         }
 
