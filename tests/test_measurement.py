@@ -1,6 +1,7 @@
 import math
 import sqlite3
 import tempfile
+from contextlib import closing
 import unittest
 from pathlib import Path
 
@@ -156,7 +157,7 @@ class MeasurementRegistryTests(unittest.TestCase):
     def test_manifests_are_append_only(self):
         item = manifest()
         self.registry.register(item)
-        with sqlite3.connect(self.registry.path) as db:
+        with closing(sqlite3.connect(self.registry.path)) as db:
             with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
                 db.execute("UPDATE measurement_manifests SET role='holdout'")
             with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
@@ -166,7 +167,7 @@ class MeasurementRegistryTests(unittest.TestCase):
         item = manifest(role="holdout")
         self.registry.register(item)
         self.registry.claim_holdout(item.fingerprint, "experiment-1")
-        with sqlite3.connect(self.registry.path) as db:
+        with closing(sqlite3.connect(self.registry.path)) as db:
             with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
                 db.execute("DELETE FROM holdout_claims")
 
