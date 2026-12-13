@@ -1,139 +1,150 @@
-# Arquitectura propuesta
+# Arquitectura de EVO
 
-**Estado:** propuesta inicial para EVO v0.1  
-**Restricción principal:** notebook Windows con CPU de dos núcleos y 16 GB de RAM.
+**Documento:** arquitectura objetivo y límites de implementación  
+**Estado del código:** núcleo determinista v0.1 implementado; las capas de agentes y laboratorio siguen pendientes.  
+**Entorno inicial:** Windows 10 22H2, Intel i7-7500U, 16 GB RAM.
 
 ## 1. Principio central
 
-EVO será un sistema de mejora basada en evidencia. El proceso no consiste en reescribir el programa continuamente, sino en ejecutar un ciclo controlado:
+EVO debe ser un sistema de experimentación basada en evidencia, no un proceso que reescribe su código continuamente.
 
-1. Observar ejecuciones y métricas.
-2. Detectar un comportamiento que pueda mejorarse.
-3. Formular una hipótesis concreta.
-4. Diseñar un cambio acotado.
-5. Ejecutarlo en un espacio experimental.
-6. Correr las mismas pruebas en la versión estable y en la candidata.
-7. Incorporar la candidata solo si supera los criterios establecidos.
-8. Registrar el resultado y conservar la posibilidad de volver atrás.
+El ciclo objetivo es:
 
-La observación puede ser continua o periódica; la inferencia y los experimentos deben activarse por eventos o tareas programadas. Un bucle que invoque un modelo cada segundo sería costoso e improductivo.
+1. Observar una tarea o resultado.
+2. Detectar una oportunidad de mejora.
+3. Formular una hipótesis verificable.
+4. Definir métricas y criterios antes de cambiar nada.
+5. Crear una propuesta acotada.
+6. Aplicarla en un entorno aislado.
+7. Ejecutar pruebas equivalentes sobre línea base y candidata.
+8. Rechazar ante fallos, regresiones o evidencia insuficiente.
+9. Registrar resultados y solicitar aprobación cuando corresponda.
 
-## 2. Componentes
+La inferencia debe ser activada por tareas o eventos, no ejecutarse en bucle cada segundo.
+
+## 2. Estado de implementación
+
+| Componente | Estado verificable |
+|---|---|
+| CLI | Implementada: `init`, `doctor`, `cycle`, `status`, `history` |
+| Persistencia | SQLite para ciclos, experimentos, eventos y settings |
+| Motor de optimización | Búsqueda determinista de políticas de reintentos |
+| Evaluación | Puntuación matemática sobre escenarios sintéticos fijos |
+| Diagnóstico de Ollama | Consulta opcional de `/api/tags`; no genera texto |
+| Generador de hipótesis | No implementado dentro de EVO |
+| Contrato JSON de propuestas | Pendiente |
+| Adaptador de generación Ollama | Pendiente |
+| Observador de métricas del sistema | Pendiente |
+| Sandbox de cambios de código | Pendiente |
+| Comparación de candidata y rollback | Pendiente |
+| Scheduler y límites de recursos | Pendiente |
+
+## 3. Componentes objetivo
 
 ### Orquestador
 
-Coordina los ciclos, aplica límites de tiempo y recursos, y mantiene el estado de cada trabajo. Inicialmente será un proceso Python sencillo, sin una plataforma de agentes compleja.
+Coordinará tareas y estados, aplicando límites de duración, concurrencia y recursos. Hoy el motor solo coordina el benchmark determinista.
 
-### Adaptador de modelos
+### Adaptadores de modelos
 
-Define una interfaz común para distintos proveedores. La primera integración prevista es un modelo local mediante Ollama, una vez instalado y medido. El resto del sistema debe poder probarse sin un modelo, usando respuestas simuladas y pruebas deterministas.
+Una interfaz común permitirá intercambiar generadores. El primer adaptador previsto es Ollama local, pero el núcleo debe seguir funcionando sin un modelo disponible. Las respuestas del generador se tratarán como entradas no confiables.
 
-No se debe seleccionar el tamaño definitivo del modelo antes de medir velocidad, memoria y estabilidad en el equipo real.
+El diagnóstico actual de Ollama solo consulta el listado de modelos; no implementa `/api/chat` ni descarga modelos.
 
 ### Memoria y registro
 
-SQLite almacenará:
-- tareas y ejecuciones;
-- eventos y errores;
-- hipótesis y propuestas;
-- versiones candidatas;
-- resultados de pruebas;
-- decisiones de aceptación o rechazo.
+SQLite guarda actualmente ciclos, experimentos, eventos y settings. Todavía no existe un modelo de datos específico para propuestas, versiones candidatas, prompts, modelos proveedores o artefactos de evaluación.
 
-Los datos deberán incluir fecha, versión del sistema, configuración y métricas necesarias para reproducir comparaciones.
+Cada experimento futuro debería registrar, como mínimo: identificador, fecha, versión de EVO, hipótesis, generador/modelo, versión del contrato, referencia de la línea base, cambios propuestos, criterios, resultados, decisión y motivo.
 
 ### Observador
 
-Recopila indicadores de funcionamiento, por ejemplo:
-- tareas completadas y fallidas;
-- duración;
-- uso de CPU y memoria;
-- errores por componente;
-- calidad en conjuntos de evaluación;
-- consumo estimado de recursos.
+La recolección de CPU, memoria, temperatura, latencia y calidad está prevista, pero no implementada. No presentar el diagnóstico actual como monitor de recursos.
 
-### Motor de experimentos
+### Laboratorio de experimentos
 
-Crea un entorno separado para cada candidato. No escribe directamente sobre los módulos estables. Cada experimento debe tener alcance, hipótesis, cambios identificables y límites de ejecución.
+Debe crear un directorio o worktree desechable por experimento, limitar archivos y comandos permitidos, ejecutar pruebas con timeout y preservar la rama estable. Esta capa aún no existe.
 
 ### Evaluador
 
-Ejecuta pruebas reproducibles sobre la versión estable y la candidata. Aplica criterios definidos antes del experimento. Un candidato que mejora velocidad pero reduce precisión o seguridad no debe aprobarse automáticamente.
+Debe comparar línea base y candidata con el mismo conjunto de pruebas y configuración. Los criterios se fijan antes de ejecutar el experimento. Una mejora en una métrica no compensa automáticamente una regresión crítica en seguridad, calidad o estabilidad.
 
 ### Políticas y permisos
 
-Las herramientas se exponen mediante una lista permitida. Cada herramienta declara sus argumentos, permisos, tiempo máximo y directorios accesibles. Las operaciones externas, destructivas, sensibles o con costo requieren aprobación humana.
+La futura lista permitida de herramientas debe definir argumentos, rutas, tiempo máximo y permisos. Las operaciones externas, destructivas, sensibles, con red o con costo requieren aprobación humana. El sistema actual no implementa todavía ese motor de permisos.
 
-## 3. Flujo de aceptación
+## 4. Reglas de aceptación
 
-Una candidata puede pasar a la siguiente fase únicamente cuando:
+Una candidata futura solo podrá recomendarse para integración cuando:
 
-- las pruebas obligatorias terminan correctamente;
-- no empeora los indicadores críticos;
-- alcanza la mejora mínima predefinida para la hipótesis;
-- no excede los límites de recursos;
-- el experimento queda registrado;
-- existe una ruta de reversión.
+- las pruebas obligatorias finalicen correctamente;
+- no haya regresiones en métricas críticas;
+- la mejora mínima predefinida esté demostrada;
+- se respeten los límites de recursos;
+- el diff y los resultados queden registrados;
+- exista una forma comprobada de restaurar la línea base;
+- una persona apruebe los cambios de código durante las primeras fases.
 
-La aprobación automática inicial debe limitarse a cambios internos de bajo riesgo. Los cambios de permisos, seguridad, dependencias, acceso a red y operaciones externas requieren revisión humana.
+Un test que pasa no demuestra por sí solo que una modificación sea útil. Del mismo modo, una puntuación sintética mayor solo demuestra una mejora respecto de esa función objetivo y esos escenarios.
 
-## 4. Ejecución en el equipo inicial
+## 5. Restricciones del equipo
 
-Por las limitaciones del Intel i7-7500U, los modelos se ejecutarán secuencialmente. La memoria, la base de datos, las pruebas y la lógica de coordinación no necesitan invocar un LLM.
+El equipo inicial tiene CPU de 2 núcleos/4 hilos y 16 GB RAM. Por eso:
 
-El sistema debe:
-- limitar la concurrencia;
-- establecer tiempos máximos;
-- detectar procesos colgados;
-- guardar resultados antes de iniciar otro trabajo;
-- pausar experimentos cuando el equipo esté ocupado;
-- evitar inferencias repetitivas sin una tarea nueva.
+- ejecutar un único modelo a la vez;
+- empezar con modelos pequeños y medir antes de elegir;
+- limitar contexto, salida y timeout;
+- no ejecutar inferencias constantes;
+- pausar trabajos cuando el equipo esté ocupado;
+- reservar memoria y CPU para Windows;
+- no asumir aceleración de Intel HD 620.
 
-## 5. Qué significa «mejorarse a sí mismo»
+## 6. Qué significa «mejorarse a sí mismo»
 
-En el alcance de EVO, significa mejorar de forma verificable el software y los procesos que lo componen: instrucciones, herramientas, memoria, estrategias, orquestación, evaluaciones y adaptadores.
+En EVO significa mejorar de forma verificable el software y los procesos que lo componen: instrucciones, herramientas, memoria, estrategias, orquestación, evaluaciones y adaptadores.
 
-No significa que EVO pueda modificar los pesos internos de ChatGPT o de un modelo remoto. El ajuste fino de modelos locales podría evaluarse en una etapa futura, pero no forma parte del MVP y no es una expectativa razonable para el hardware inicial.
+No significa modificar los pesos internos de ChatGPT ni de un modelo remoto. El ajuste fino de modelos locales queda fuera del MVP y requiere una evaluación separada de datos, hardware y costo.
 
-## 6. Diagrama lógico
+## 7. Flujo lógico objetivo
 
 ```text
-                 +------------------+
-                 |   Orquestador    |
-                 +--------+---------+
-                          |
-             +------------+------------+
-             |            |            |
-       +-----v----+ +-----v-----+ +----v------+
-       | Memoria  | | Observador| | Adaptador |
-       | SQLite   | | métricas  | | de modelo |
-       +----------+ +-----+-----+ +-----------+
-                           |
-                    +------v-------+
-                    | Hipótesis de |
-                    |   mejora     |
-                    +------+-------+
-                           |
-                    +------v-------+
-                    | Laboratorio  |
-                    | aislado      |
-                    +------+-------+
-                           |
-                    +------v-------+
-                    | Evaluador    |
-                    +------+-------+
-                           |
-                 +---------v----------+
-                 | Aceptar / rechazar|
-                 | y registrar       |
-                 +-------------------+
+Tarea / evento
+     |
+     v
+Observación y memoria
+     |
+     v
+Hipótesis + criterios previos
+     |
+     v
+Generador (no confiable)
+     |
+     v
+Validación del contrato
+     |
+     v
+Laboratorio aislado
+     |
+     v
+Pruebas + métricas comparables
+     |
+     v
+Evaluador independiente
+     |
+     +----> Rechazar y registrar
+     |
+     v
+Revisión humana / aprobación
+     |
+     v
+Integración controlada + rollback disponible
 ```
 
-## 7. Decisiones iniciales
+## 8. Decisiones actuales
 
 - Python para el núcleo.
 - SQLite para persistencia local.
 - Git para versionado y trazabilidad.
-- Ollama como integración local candidata, no como dependencia del núcleo.
-- Sin n8n en el MVP: primero validar el ciclo con menos componentes.
-- Sin despliegue externo ni servicios pagos en la primera etapa.
+- Ollama como integración local opcional futura.
+- Sin n8n ni infraestructura externa en el MVP.
+- Sin ejecución de código generado ni despliegue automático.
