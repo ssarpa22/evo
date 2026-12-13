@@ -57,13 +57,17 @@ class ProposalGenerationCliTests(unittest.TestCase):
             "validation_plan": ["Run the new test.", "Run the full suite."],
             "scope": "tests",
         }
+        class FakeProposal:
+            def to_payload(self):
+                return proposal
+
         class FakeGenerator:
             def __init__(self, model, timeout_seconds):
                 self.model = model
                 self.timeout = timeout_seconds
             def generate(self, problem):
                 self.problem = problem
-                return type("Proposal", (), {"to_payload": lambda self: proposal})()
+                return FakeProposal()
 
         with patch("evo.cli.OllamaProposalGenerator", FakeGenerator):
             output = io.StringIO()
