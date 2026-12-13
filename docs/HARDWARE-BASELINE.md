@@ -11,7 +11,7 @@
 | Núcleos / hilos | 2 núcleos / 4 hilos (especificación del procesador) |
 | RAM | 15,92 GB |
 | GPU | Intel HD Graphics 620 |
-| Sistema operativo | Windows 10 Home Single Language, 64 bits |
+| Sistema operativo | Windows 10 Home Single Language, 64 bits; versión 22H2, compilación 19045 |
 | Espacio libre en C: | 170,23 GB |
 
 ## Herramientas verificadas
@@ -41,6 +41,6 @@
 
 ## Nota sobre Windows
 
-La salida relevada no incluye versión ni número de compilación. Ollama para Windows requiere Windows 10 22H2 o posterior; comprobar el build antes de instalarlo. Windows 10 terminó el soporte estándar el 14 de octubre de 2025. El programa de actualizaciones extendidas para consumidores puede proporcionar actualizaciones críticas hasta el 12 de octubre de 2027 a los dispositivos elegibles y enrolados; verificar el estado real en Windows Update. Referencias: [requisitos de Ollama](https://github.com/ollama/ollama/blob/main/docs/windows.mdx) y [Windows ESU](https://www.microsoft.com/windows/extended-security-updates).
+La salida relevada confirma Windows 10 Home Single Language, versión 22H2, compilación 19045. Cumple el requisito de Ollama para Windows 10 22H2 o posterior. Windows 10 terminó el soporte estándar el 14 de octubre de 2025. El programa de actualizaciones extendidas para consumidores puede proporcionar actualizaciones críticas hasta el 12 de octubre de 2027 a los dispositivos elegibles y enrolados; verificar el estado real en Windows Update. Referencias: [requisitos de Ollama](https://github.com/ollama/ollama/blob/main/docs/windows.mdx) y [Windows ESU](https://www.microsoft.com/windows/extended-security-updates).
 
 Antes de dejar servicios expuestos a internet o habilitar ejecución autónoma permanente, verificar el estado actual de actualizaciones y soporte de seguridad de Windows. No publicar puertos de Ollama ni interfaces administrativas en la red.
