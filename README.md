@@ -55,6 +55,29 @@ Este hardware permite desarrollar el núcleo, la memoria, las pruebas y la orque
 
 El relevamiento completo y el estado de las herramientas están en [docs/HARDWARE-BASELINE.md](docs/HARDWARE-BASELINE.md).
 
+## Ejecutar el primer prototipo
+
+Con Python 3.12 instalado, clonar el repositorio y entrar en la rama del prototipo:
+
+```powershell
+git clone https://github.com/ssarpa22/evo.git
+cd evo
+git checkout feat/evo-core-v0.1
+py -3.12 -m venv .venv
+.\\.venv\\Scripts\\python.exe -m evo init
+.\\.venv\\Scripts\\python.exe -m evo doctor
+.\\.venv\\Scripts\\python.exe -m unittest discover -v
+.\\.venv\\Scripts\\python.exe -m evo cycle --count 2
+.\\.venv\\Scripts\\python.exe -m evo status
+.\\.venv\\Scripts\\python.exe -m evo history
+```
+
+No se necesitan paquetes externos. Los datos quedan en el directorio de datos del usuario (`%LOCALAPPDATA%\\EVO` en Windows), no dentro del repositorio.
+
+El primer experimento optimiza una política de reintentos sobre una carga **sintética y determinista**. Esto valida el ciclo de hipótesis, búsqueda acotada, evaluación, persistencia y rechazo de cambios sin darle al modelo permiso para editar o ejecutar código. No es todavía una mejora de la inteligencia del modelo ni una medición de rendimiento en producción.
+
+Detalles: [docs/CORE-IMPLEMENTATION.md](docs/CORE-IMPLEMENTATION.md).
+
 ## Criterio de éxito del primer MVP
 
 EVO podrá considerarse un prototipo funcional cuando pueda:
@@ -72,16 +95,18 @@ El primer objetivo operativo será completar **100 ciclos de experimentación co
 
 ## Estado actual
 
-**Fase:** documentación y preparación del entorno.
+**Fase:** prototipo de núcleo implementado en la rama `feat/evo-core-v0.1`; pendiente de ejecución y verificación en la notebook.
 
 - [x] Repositorio creado.
 - [x] Hardware inicial relevado.
 - [x] Git disponible.
 - [ ] Python instalado y verificado.
 - [ ] Motor local instalado y evaluado.
-- [ ] Núcleo determinista y pruebas.
-- [ ] Memoria SQLite.
-- [ ] Adaptador de modelo local.
+- [x] CLI y orquestador iniciales (implementados; ejecución local pendiente).
+- [x] Memoria SQLite y registro de eventos (implementados; ejecución local pendiente).
+- [x] Benchmark determinista y búsqueda acotada de políticas (implementados; validar en Windows).
+- [x] Pruebas unitarias escritas (pendiente confirmar resultado local/CI).
+- [x] Comprobación de disponibilidad del servidor Ollama (solo health check; generación todavía no integrada).
 - [ ] Laboratorio de experimentos.
 - [ ] Ciclo programado y monitorizado.
 
