@@ -1,7 +1,7 @@
 # Auditoría de implementación y brechas
 
 **Fecha:** 13 de diciembre de 2026  
-**Alcance:** revisión estática del código y documentación de la rama `feat/chatgpt-assisted-validation-trial`. No se ejecutó el proyecto en el equipo del usuario durante esta auditoría.
+**Alcance:** revisión estática y corrección inicial en la rama `feat/scenario-validation-hardening`. Los cambios aún requieren CI y ejecución local; no se ejecutó el proyecto en el equipo del usuario durante esta iteración.
 
 ## Resumen ejecutivo
 
@@ -22,13 +22,15 @@ EVO tiene un núcleo determinista pequeño y reproducible. Todavía no es un age
 
 ### P0 — Validación de escenarios incompleta
 
+**Estado:** corrección implementada en `feat/scenario-validation-hardening`; pendiente de CI y ejecución local.
+
 **Ubicación:** `evo/benchmark.py`, clase `Scenario` y función `evaluate_policy`.
 
 Los escenarios se aceptan como dataclasses sin validación propia. La función comprueba rangos con comparaciones, pero no valida explícitamente tipos ni finitud. Un valor `NaN` puede pasar inadvertido porque las comparaciones ordenadas con `NaN` son falsas. Los pesos también necesitan validación finita y positiva. Los booleanos son subtipos de `int` en Python y deberían rechazarse como números de dominio.
 
 **Riesgo:** métricas no finitas o resultados inválidos podrían contaminar puntuaciones y decisiones.
 
-**Corrección propuesta:** validar `name`, `failure_probability` y `weight` al construir el escenario; exigir nombre no vacío, probabilidad numérica finita dentro de [0, 1] y peso numérico finito mayor que cero; rechazar booleanos y tipos inesperados. Añadir tests para `NaN`, ±infinito, booleanos, strings, límites y escenarios válidos.
+**Corrección implementada:** `Scenario.__post_init__` valida nombre, probabilidad y peso; rechaza booleanos, tipos incorrectos, `NaN`, infinitos y valores fuera de rango. `evaluate_policy` comprueba los tipos de entrada y usa pesos normalizados para evitar overflow al sumar pesos finitos muy grandes. Se añadieron tests de entradas inválidas, límites y pesos grandes. La aceptación queda pendiente de CI y prueba local.
 
 ### P1 — Ciclos interrumpidos
 
@@ -82,8 +84,8 @@ La rama añade validación de `RetryPolicy` y tests, pero el PR está en borrado
 
 ## Criterios para cerrar esta auditoría
 
-- [ ] Los escenarios rechazan tipos incorrectos, booleanos y números no finitos.
-- [ ] Los tests cubren límites válidos e inválidos.
+- [x] Los escenarios rechazan tipos incorrectos, booleanos y números no finitos (implementado; ejecución pendiente).
+- [x] Los tests cubren límites válidos e inválidos (añadidos; ejecución pendiente).
 - [ ] Los ciclos huérfanos se recuperan sin confundir otra instancia activa.
 - [ ] La evaluación informa resultados de optimización y validación separados.
 - [ ] La documentación refleja exactamente el código y la evidencia local.
