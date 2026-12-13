@@ -93,8 +93,8 @@ Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa ú
 Crear y consultar un borrador de experimento (solo después de la decisión humana `accept`):
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA
-.\\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA
+.\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA
+.\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA
 ```
 
 El plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
