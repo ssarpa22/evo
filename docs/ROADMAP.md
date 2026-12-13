@@ -7,28 +7,29 @@
 - [ ] Instalar una versión compatible de Python y verificar el lanzador.
 - [x] Verificar Git.
 - [ ] Crear entorno virtual de Python.
-- [ ] Definir estructura del proyecto y dependencias mínimas.
-- [ ] Registrar configuración y pruebas iniciales.
+- [x] Definir estructura del proyecto y dependencias mínimas (sin dependencias externas).
+- [x] Registrar configuración y pruebas iniciales.
 
 **Aceptación:** el proyecto se ejecuta localmente desde un entorno reproducible y los tests básicos pasan.
 
 ## Fase 1 — Núcleo determinista
 
-- [ ] CLI con comandos de diagnóstico y ejecución de ciclos.
-- [ ] Orquestador sencillo.
-- [ ] Registro de eventos en SQLite.
-- [ ] Métricas de duración y resultado.
-- [ ] Adaptador de modelo simulado para poder probar sin IA.
-- [ ] Pruebas unitarias y de integración.
+- [x] CLI con comandos de diagnóstico y ejecución de ciclos (implementada; ejecución local pendiente).
+- [x] Orquestador sencillo (implementado; ejecución local pendiente).
+- [x] Registro de eventos y experimentos en SQLite (implementado; ejecución local pendiente).
+- [x] Métricas de puntuación y resultados del benchmark sintético (implementadas; no son métricas de producción).
+- [ ] Adaptador de modelo simulado para poder probar sin IA (el benchmark determinista cubre el primer ciclo, pero aún no existe una interfaz mock de modelo).
+- [x] Pruebas unitarias escritas (pendiente ejecución local y CI).
 
-**Aceptación:** completar ciclos sin modelo local, guardar resultados y recuperarse de fallos simulados.
+**Aceptación:** el código del primer ciclo está implementado. La fase no se considera aceptada hasta ejecutar los tests en Windows, verificar persistencia y probar recuperación de fallos.
 
 ## Fase 2 — Modelo local
 
-- [ ] Instalar Ollama, si el equipo cumple los requisitos.
+- [x] Implementar comprobación local de Ollama con timeout y manejo de errores (health check solamente).
+- [ ] Confirmar que el servidor Ollama se encuentra activo en la notebook.
 - [ ] Descargar un modelo pequeño después de evaluar opciones actuales.
 - [ ] Medir latencia, memoria y estabilidad.
-- [ ] Implementar adaptador con timeout y manejo de errores.
+- [ ] Implementar adaptador de generación con timeout y manejo de errores.
 - [ ] Mantener el núcleo funcional cuando el modelo no está disponible.
 
 **Aceptación:** ejecutar tareas acotadas con el modelo local sin bloquear el equipo ni comprometer el resto del sistema.
