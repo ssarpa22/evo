@@ -139,6 +139,12 @@ Para completar, exige una referencia a evidencia:
 
 Las transiciones se guardan atómicamente con su evento hash-chained. Al reiniciar, `workflow show` recupera el último estado confirmado. Las referencias de evidencia todavía son opacas: no se comprueba que el registro exista ni su calidad. Exportar/importar conserva el workflow, pero el destino debe tener los mismos registros fuente (propuesta, revisión, decisión y plan). Ver [EVO 1.1](docs/releases/EVO-1.1.md).
 
+## Protocolos de medición y holdout (EVO 1.2)
+
+EVO 1.2 incorpora manifiestos inmutables de benchmark y una registry SQLite para separar datasets exploratorios de holdout. Los manifiestos incluyen métrica, unidad, dirección, huellas de workload/entorno/dataset, revisiones baseline/candidate, repeticiones, warmups y seed. Su fingerprint SHA-256 cambia ante cualquier cambio del protocolo.
+
+La registry permite reclamar un holdout una sola vez por dataset y rechaza el uso de manifiestos exploratorios como evidencia de aceptación. También ofrece resúmenes pareados descriptivos con mediana, cuartiles, MAD y wins/losses/ties. No calcula significancia estadística ni demuestra causalidad. Las huellas son aportadas por quien llama a la API; la registry no almacena los datasets ni es una barrera de seguridad frente a acceso directo a SQLite. Ver [protocolo de medición](docs/MEASUREMENT-PROTOCOL.md) y [EVO 1.2](docs/releases/EVO-1.2.md).
+
 ## Recuperar ciclos interrumpidos
 
 Si EVO se cerró abruptamente, puede quedar un ciclo en estado `running`. Ejecutar:
