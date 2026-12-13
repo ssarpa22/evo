@@ -10,7 +10,7 @@
 
 **Validación local informada por el usuario el 13-12-2026:** 19 tests aprobados; el primer ciclo mejoró la puntuación holdout y el segundo no encontró una mejora adicional. La prueba de recuperación manual también se ejecutó con éxito. Estos resultados pertenecen a benchmarks sintéticos.
 
-**En esta rama de desarrollo 0.2:** contrato JSON estricto para propuestas externas, persistencia idempotente de propuestas, CLI para recibir/listar/inspeccionar propuestas, exclusión mutua entre ciclos y recuperación, finalización transaccional de experimentos y CI ampliada a Windows/Linux con Python 3.12/3.13. Esta rama requiere CI y validación local antes de integrarse.
+**En esta rama de desarrollo 0.2:** contrato JSON estricto para propuestas externas, persistencia idempotente de propuestas, CLI para recibir/listar/inspeccionar propuestas, exclusión mutua entre ciclos y recuperación, finalización transaccional de experimentos y CI ampliada a Windows/Linux con Python 3.12/3.13. CI aprobada: 40 tests en Windows/Linux con Python 3.12/3.13. La validación local de esta rama todavía debe realizarse antes de integrarla.
 
 **Todavía pendiente:** evaluación semántica de propuestas, generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler. Recibir una propuesta no significa aprobarla ni ejecutarla.
 
