@@ -253,5 +253,36 @@ class PersistentWorkflowTests(unittest.TestCase):
             self.assertEqual(after, 3)
 
 
+    def test_start_rejects_accepted_decision_when_a_newer_review_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store, proposal_id = make_store(Path(directory) / "evo.sqlite3")
+            store.record_proposal_review(
+                proposal_id, {"rubric_version": "1.2", "score": 82}
+            )
+            with self.assertRaisesRegex(ValueError, "latest review"):
+                WorkflowRepository(store.path).start(proposal_id)
+
+    def test_transition_rolls_back_event_when_state_update_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store, proposal_id = make_store(Path(directory) / "evo.sqlite3")
+            repository = WorkflowRepository(store.path)
+            workflow, _ = repository.start(proposal_id)
+            with store.connection() as connection:
+                connection.execute("""
+                    CREATE TRIGGER reject_workflow_state_update
+                    BEFORE UPDATE ON research_workflows
+                    BEGIN SELECT RAISE(ABORT, 'forced state update failure'); END
+                """)
+            with self.assertRaisesRegex(Exception, "forced state update failure"):
+                repository.transition(
+                    workflow["workflow_id"], "approved", actor="human",
+                    rationale="Approved.", human_approval=True,
+                )
+            record = repository.get(workflow["workflow_id"])
+            self.assertEqual(record["state"], "planned")
+            self.assertEqual(record["events"], [])
+            self.assertTrue(record["history_valid"])
+
+
 if __name__ == "__main__":
     unittest.main()
