@@ -12,7 +12,7 @@
 
 **Integrado en `main` (EVO 0.2):** contrato JSON estricto, recepción idempotente de propuestas, CLI `proposal add/list/show`, finalización transaccional, lock compartido con recuperación y CI Windows/Linux con Python 3.12/3.13. PR #7 validado localmente con 41 tests y CI aprobada en los cuatro entornos.
 
-**En esta rama de desarrollo:** rúbrica determinista de triage para propuestas (`proposal evaluate`), con puntuación explicable, versión y advertencias. Es una heurística léxica, no una evaluación semántica ni una aprobación. Siguen pendientes la persistencia de revisiones, memoria de decisiones, generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler. Recibir o puntuar una propuesta no significa aprobarla ni ejecutarla.
+**En esta rama de desarrollo (EVO 0.4):** además del triage léxico `proposal evaluate`, se incorporan snapshots persistentes e inmutables con `proposal review/reviews` y decisiones humanas append-only con `proposal decide/decisions`. SQLite migra de esquema v1 a v2. Las decisiones no cambian el estado de la propuesta ni autorizan ejecución. Siguen pendientes el generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler.
 
 ## Qué puede hacer hoy
 
@@ -26,7 +26,8 @@
 | Validar y almacenar propuestas JSON | Implementado en esta rama |
 | Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
 | Generar propuestas con Ollama | Pendiente |
-| Triage determinista y explicable de propuestas | En esta rama; heurístico y de solo lectura |
+| Triage determinista y explicable de propuestas | Implementado en esta rama; heurístico |
+| Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
@@ -35,7 +36,7 @@
 1. **Generador:** una persona, ChatGPT, un modelo local o un generador determinista formula ideas.
 2. **Contrato:** EVO valida estructura, tipos, límites y procedencia. El contenido se trata como dato no confiable.
 3. **Memoria:** guarda propuesta, huella, estado y eventos de auditoría.
-4. **Evaluador:** en la siguiente fase comprobará si la propuesta es comprobable y si los resultados superan criterios previos.
+4. **Evaluador:** aplica una rúbrica léxica versionada; cada snapshot puede persistirse sin sobrescribir evaluaciones anteriores. No demuestra mérito técnico.
 5. **Laboratorio:** futuro entorno desechable para ejecutar pruebas y comparar una candidata con una línea base.
 6. **Control humano:** integración de código, permisos, dependencias, red y acciones externas requieren aprobación.
 
@@ -70,6 +71,23 @@ Crear un archivo JSON siguiendo el contrato documentado en [docs/PROPOSAL-CONTRA
 ```
 
 La entrada se limita a 64 KiB, rechaza claves duplicadas, campos desconocidos, valores no finitos y tipos incorrectos. Las propuestas equivalentes se deduplican por SHA-256. Su estado inicial es `received`; no se ejecuta código ni se modifica la configuración activa.
+
+Evaluar y guardar el historial:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo proposal evaluate ID_DE_PROPUESTA
+.\.venv\Scripts\python.exe -m evo proposal review ID_DE_PROPUESTA
+.\.venv\Scripts\python.exe -m evo proposal reviews ID_DE_PROPUESTA
+```
+
+Registrar una decisión humana (requiere una evaluación persistida):
+
+```powershell
+.\.venv\Scripts\python.exe -m evo proposal decide ID_DE_PROPUESTA revise --actor "tu usuario" --rationale "Falta una prueba de rollback medible."
+.\.venv\Scripts\python.exe -m evo proposal decisions ID_DE_PROPUESTA
+```
+
+Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa únicamente que una persona considera que puede pasar a diseño de experimento; no ejecuta ni integra cambios. Los snapshots y decisiones se conservan como registros inmutables.
 
 ## Recuperar ciclos interrumpidos
 
