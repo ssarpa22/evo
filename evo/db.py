@@ -590,10 +590,28 @@ class Store:
             ).fetchone()
             if review is None:
                 raise ValueError("accepted decision has no matching review")
+            latest_review = connection.execute(
+                """
+                SELECT id FROM proposal_reviews
+                WHERE proposal_id = ? AND proposal_fingerprint = ?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (proposal_id, fingerprint),
+            ).fetchone()
+            if latest_review is None or latest_review["id"] != review["id"]:
+                raise ValueError("the accepted decision must reference the latest review")
+            if not isinstance(plan, dict):
+                raise ValueError("plan must be a JSON object")
+            if plan.get("proposal_id") != proposal_id:
+                raise ValueError("plan proposal_id does not match")
             if plan.get("proposal_fingerprint") != fingerprint:
                 raise ValueError("plan does not match the current proposal fingerprint")
             if plan.get("review_id") != review["id"] or plan.get("decision_id") != decision["id"]:
                 raise ValueError("plan references a stale review or decision")
+            if plan.get("execution_authorized") is not False:
+                raise ValueError("experiment plan must not authorize execution")
+            if plan.get("status") != "draft":
+                raise ValueError("experiment plan must remain a draft")
             created_at = utc_now()
             cursor = connection.execute(
                 """
