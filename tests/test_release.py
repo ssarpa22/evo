@@ -9,7 +9,7 @@ class ReleaseReadinessTests(unittest.TestCase):
     def test_release_check_passes_all_local_contracts(self):
         result = run_release_check()
         self.assertTrue(result["ready"], result["checks"])
-        self.assertEqual(result["release_version"], "1.4.0")
+        self.assertEqual(result["release_version"], "2.0.0")
         self.assertEqual(result["checks_passed"], result["checks_total"])
         self.assertGreaterEqual(result["checks_total"], 9)
 

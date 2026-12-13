@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 1.4."""
+"""Read-only release-readiness checks for EVO 2.0."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -26,7 +26,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "1.4.0", f"package version: {__version__}")
+    record("package_version", __version__ == "2.0.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -142,7 +142,7 @@ def run_release_check() -> dict[str, Any]:
     except (TypeError, ValueError, RuntimeError) as exc:
         record("proposal_generation_contract", False, str(exc))
     return {
-        "release_version": "1.4.0",
+        "release_version": "2.0.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),

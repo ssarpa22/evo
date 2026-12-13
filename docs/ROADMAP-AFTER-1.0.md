@@ -50,3 +50,11 @@ EVO 1.0 establishes a governed research workflow. The next versions should deepe
 - No arbitrary code execution without independently validated isolation.
 - No model-weight modification claims.
 - Every experiment must be reproducible, bounded, and reversible.
+
+
+## 2.0 — Governed local research platform (release candidate in this branch)
+- Consolidates persistent research workflows, measurement/holdout integrity, bounded process execution, and optional local proposal generation.
+- Adds CLI entry points for inert proposal generation and local release readiness checks.
+- Keeps generated proposals untrusted, unapproved, and non-executable.
+- Does not claim OS sandboxing, model-weight changes, autonomous approvals, or repository/deployment authority.
+- The next major security milestone is independently tested OS-enforced worker isolation before considering any user-supplied code execution.

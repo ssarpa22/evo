@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 — 2026-12-13
+
+- Consolidated persistent research workflows, measurement integrity, bounded worker execution, and optional local proposal generation into the EVO 2.0 release line.
+- Added the `evo release-check` command to run local release contracts without initializing the user's database.
+- Kept all generated proposals inert and all workflow approvals explicit.
+
+
 ## 1.4.0 — 2026-12-13
 
 - Added a provider-neutral proposal generation interface and deterministic offline mock.

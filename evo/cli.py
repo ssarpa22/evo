@@ -45,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("init", help="Create the local database and initialize EVO.")
     commands.add_parser("doctor", help="Check Python, storage, and local Ollama availability.")
+    commands.add_parser("release-check", help="Run read-only local release contract checks; no database initialization required.")
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
     cycle_parser.add_argument("--count", type=int, default=1, help="Number of cycles (1-1000).")
@@ -412,6 +413,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "doctor":
         return _print_doctor(args.home)
+
+    if args.command == "release-check":
+        from .release import run_release_check
+        result = run_release_check()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["ready"] else 1
 
     if args.command in {"cycle", "status", "history", "recover", "proposal", "workflow"} and not store.path.exists():
         print("EVO is not initialized. Run: python -m evo init", file=sys.stderr)
