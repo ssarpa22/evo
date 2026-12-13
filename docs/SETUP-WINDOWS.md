@@ -4,7 +4,7 @@ Esta guía instala las herramientas de desarrollo sin contratar servicios ni usa
 
 ## 1. Verificar Windows
 
-Ollama para Windows requiere Windows 10 versión 22H2 o posterior. La información inicial del equipo no incluyó el número de versión ni el build.
+Ollama para Windows requiere Windows 10 versión 22H2 o posterior. El equipo relevado confirma Windows 10 Home Single Language, versión 22H2, compilación 19045; por lo tanto, cumple el requisito mínimo de versión.
 
 Ejecutar:
 
