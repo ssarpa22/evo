@@ -6,6 +6,7 @@ loop without allowing an LLM to modify or execute arbitrary source code.
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable
 
@@ -17,10 +18,26 @@ class RetryPolicy:
     backoff_multiplier: float = 2.0
 
     def __post_init__(self) -> None:
+        if isinstance(self.max_retries, bool) or not isinstance(self.max_retries, int):
+            raise ValueError("max_retries must be an integer")
         if not 0 <= self.max_retries <= 8:
             raise ValueError("max_retries must be between 0 and 8")
+
+        if (
+            isinstance(self.base_delay_seconds, bool)
+            or not isinstance(self.base_delay_seconds, (int, float))
+            or not math.isfinite(self.base_delay_seconds)
+        ):
+            raise ValueError("base_delay_seconds must be a finite number")
         if not 0.001 <= self.base_delay_seconds <= 2.0:
             raise ValueError("base_delay_seconds must be between 0.001 and 2.0")
+
+        if (
+            isinstance(self.backoff_multiplier, bool)
+            or not isinstance(self.backoff_multiplier, (int, float))
+            or not math.isfinite(self.backoff_multiplier)
+        ):
+            raise ValueError("backoff_multiplier must be a finite number")
         if not 1.0 <= self.backoff_multiplier <= 5.0:
             raise ValueError("backoff_multiplier must be between 1.0 and 5.0")
 
@@ -29,10 +46,15 @@ class RetryPolicy:
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> "RetryPolicy":
+        if not isinstance(value, dict):
+            raise ValueError("retry policy must be a JSON object")
+        required = {"max_retries", "base_delay_seconds", "backoff_multiplier"}
+        if set(value) != required:
+            raise ValueError("retry policy contains missing or unexpected fields")
         return cls(
-            max_retries=int(value["max_retries"]),
-            base_delay_seconds=float(value["base_delay_seconds"]),
-            backoff_multiplier=float(value["backoff_multiplier"]),
+            max_retries=value["max_retries"],
+            base_delay_seconds=value["base_delay_seconds"],
+            backoff_multiplier=value["backoff_multiplier"],
         )
 
 
