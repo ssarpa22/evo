@@ -1,96 +1,94 @@
-# Hoja de ruta
+# Hoja de ruta de EVO
 
-**Estado:** en desarrollo. Las fases se completan por criterios de aceptación, no por calendario.
+**Estado:** en desarrollo. Una fase se completa por evidencia verificable, no por calendario ni por cantidad de commits.
 
-## Fase 0 — Preparar el entorno
+## Fase 0 — Entorno
 
-- [x] Instalar y verificar Python 3.12.10.
-- [x] Verificar Git.
-- [x] Crear entorno virtual de Python.
-- [x] Definir estructura del proyecto y dependencias mínimas (sin dependencias externas).
-- [x] Registrar hardware, configuración y pruebas iniciales.
+- [x] Python 3.12.10 y Git verificados.
+- [x] Entorno virtual creado y ejecutable directo probado.
+- [x] Hardware inicial documentado.
+- [x] Dependencias externas evitadas en el núcleo.
 
-**Aceptación:** cumplida en la notebook del usuario. El entorno virtual ejecutó el núcleo y la suite base.
+**Aceptación:** cumplida para el entorno relevado.
 
 ## Fase 1 — Núcleo determinista
 
-- [x] CLI con comandos `init`, `doctor`, `cycle`, `status` e `history`.
-- [x] Orquestador sencillo.
-- [x] Registro de eventos y experimentos en SQLite.
-- [x] Benchmark sintético determinista y búsqueda acotada de 72 candidatos.
-- [x] Primera ejecución local: un candidato aceptado y un segundo ciclo sin cambios.
-- [x] Suite base de 6 tests aprobada localmente antes de la primera propuesta asistida.
-- [ ] Adaptador mock de generador para probar propuestas sin IA.
-- [ ] Añadir pruebas de recuperación ante fallos de almacenamiento y ciclos interrumpidos.
-- [ ] Validar la rama de endurecimiento de entradas asistida por ChatGPT.
+- [x] CLI `init`, `doctor`, `cycle`, `status`, `history`.
+- [x] Persistencia SQLite de ciclos, experimentos, eventos y settings.
+- [x] Benchmark sintético determinista de política de reintentos.
+- [x] Búsqueda acotada de 72 candidatos.
+- [x] Ejecución local reportada: un candidato aceptado y un segundo ciclo sin cambios.
+- [x] Seis tests base aprobados localmente en la rama inicial.
 
-**Aceptación:** núcleo funcional verificado en la notebook. La rama de prueba actual debe superar su suite ampliada antes de aceptar el cambio de validación.
+**Pendiente de robustez:** validar entradas de escenarios, fallos de almacenamiento, ciclos interrumpidos y límites de datos persistidos.
 
-## Fase 2 — Generación de hipótesis
+**Aceptación:** núcleo v0.1 funcional en el equipo del usuario; no equivale a un sistema autónomo de mejora de código.
 
-- [x] Definir y documentar una primera prueba manual con ChatGPT como generador externo de hipótesis.
-- [x] Proponer una mejora pequeña basada en inspección del código.
-- [x] Añadir tests específicos para la propuesta.
-- [ ] Ejecutar los tests ampliados y revisar CI.
-- [ ] Definir un esquema JSON versionado para propuestas.
-- [ ] Registrar proveedor, modelo, prompt/versión, hipótesis, propuesta y resultado.
-- [ ] Implementar una interfaz común para generadores mock y locales.
-- [ ] Implementar adaptador local de Ollama con timeout, límites de salida y validación de respuesta.
+## Fase 2 — Propuestas estructuradas
 
-**Aceptación:** una propuesta estructurada puede generarse, validarse y registrarse sin que el modelo ejecute código ni decida su propia aceptación.
+- [x] Primera revisión manual asistida por ChatGPT documentada.
+- [x] Propuesta de endurecimiento de `RetryPolicy` implementada en rama separada.
+- [ ] Ejecutar suite ampliada local y confirmar CI del head actual.
+- [ ] Definir esquema JSON versionado de propuestas.
+- [ ] Añadir validador estricto de esquema y límites de tamaño.
+- [ ] Registrar proveedor, modelo, versión de prompt/contrato, hipótesis y decisión.
+- [ ] Implementar generador mock determinista.
 
-## Fase 3 — Modelo local
+**Aceptación:** una propuesta puede recibirse y registrarse como dato, validarse sin ejecutarse y evaluarse con criterios independientes.
 
-- [x] Implementar health check de Ollama en `127.0.0.1:11434` con timeout (solo diagnóstico).
-- [ ] Instalar y confirmar que Ollama se encuentra activo.
-- [ ] Descargar un modelo pequeño después de evaluar espacio y memoria.
-- [ ] Medir latencia, memoria, temperatura y estabilidad.
-- [ ] Implementar generación con timeout y manejo de errores.
-- [ ] Mantener el núcleo funcional cuando el modelo no esté disponible.
+## Fase 3 — Generación local
 
-**Aceptación:** ejecutar tareas acotadas con el modelo local sin bloquear el equipo ni comprometer el resto del sistema.
+- [x] Health check de Ollama mediante `GET /api/tags` (diagnóstico solamente).
+- [ ] Confirmar instalación y disponibilidad local de Ollama.
+- [ ] Medir un modelo pequeño: latencia, RAM, CPU, temperatura y estabilidad.
+- [ ] Implementar generación `/api/chat` con timeout y límites.
+- [ ] Validar estrictamente las respuestas; manejar errores, truncamiento y salida no JSON.
+- [ ] Mantener el núcleo funcional cuando Ollama no esté disponible.
 
-## Fase 4 — Laboratorio de experimentación
+**Aceptación:** una generación acotada produce una propuesta validable sin bloquear el equipo ni ejecutar instrucciones del modelo.
 
-- [ ] Crear directorios aislados por experimento.
-- [ ] Definir un formato de hipótesis, propuesta y diff.
-- [ ] Ejecutar pruebas sobre versión estable y candidata.
-- [ ] Comparar métricas con criterios definidos antes del experimento.
-- [ ] Registrar aceptación, rechazo y motivo.
-- [ ] Añadir restauración desde una versión conocida.
-- [ ] Requerir aprobación humana antes de aplicar cambios a la rama principal.
+## Fase 4 — Laboratorio aislado
 
-**Aceptación:** demostrar al menos un cambio útil y rechazar al menos uno que empeore una prueba, manteniendo intacta la versión estable.
+- [ ] Crear directorios o Git worktrees desechables por experimento.
+- [ ] Limitar archivos modificables y comandos permitidos.
+- [ ] Aplicar límites de tiempo, memoria y procesos.
+- [ ] Ejecutar pruebas en línea base y candidata con condiciones equivalentes.
+- [ ] Comparar resultados con criterios predefinidos.
+- [ ] Registrar diff, logs, métricas, decisión y motivo.
+- [ ] Probar rollback y recuperación tras interrupción.
+- [ ] Mantener aprobación humana antes de integrar código.
 
-## Fase 5 — Ciclo programado
+**Aceptación:** demostrar una mejora útil y rechazar una regresión, manteniendo intacta la rama estable.
 
-- [ ] Incorporar ejecución periódica o por eventos.
-- [ ] Añadir límites de CPU, memoria, tiempo y concurrencia.
-- [ ] Añadir pausa manual y parada segura.
-- [ ] Registrar informes de cada ciclo.
-- [ ] Usar el Programador de tareas de Windows solo después de validar el modo manual.
+## Fase 5 — Observabilidad y operación
 
-**Aceptación:** permanecer activo durante una jornada de pruebas, recuperarse de errores controlados y no exceder límites configurados.
+- [ ] Registrar latencia, CPU, RAM, temperatura y fallos.
+- [ ] Añadir pausa, cancelación y parada segura.
+- [ ] Añadir ejecución por evento o scheduler de baja frecuencia.
+- [ ] Recuperarse de procesos colgados e interrupciones.
+- [ ] Verificar límites en una jornada de pruebas.
+
+**Aceptación:** operación prolongada sin superar límites y con recuperación documentada.
 
 ## Fase 6 — Evaluación sostenida
 
-- [ ] Definir un conjunto estable de tareas de evaluación.
-- [ ] Ejecutar 100 ciclos controlados.
-- [ ] Medir tasa de éxito, regresiones, tiempo y recursos.
-- [ ] Revisar si las mejoras se mantienen en varias ejecuciones.
-- [ ] Documentar limitaciones y decidir la siguiente etapa.
+- [ ] Definir un conjunto estable de tareas representativas.
+- [ ] Ejecutar 100 ciclos controlados con límites.
+- [ ] Medir tasa de propuestas válidas, aceptación, regresiones, tiempo y recursos.
+- [ ] Revisar si las mejoras se mantienen en repeticiones.
+- [ ] Publicar un informe reproducible, incluidos rechazos y fallos.
 
-**Aceptación:** informe reproducible de 100 ciclos, incluyendo experimentos aceptados, rechazados, errores y regresiones. No se exige que los 100 produzcan cambios: rechazar una mala mejora también es un resultado correcto.
+**Aceptación:** informe de 100 ciclos. No se exige que los 100 produzcan cambios; rechazar correctamente también cuenta como resultado.
 
 ## Fuera del MVP
 
-- Entrenar o ajustar pesos de modelos grandes.
-- Modificar modelos alojados por terceros.
+- Modificar pesos de modelos alojados por terceros.
+- Entrenar modelos grandes en el hardware inicial.
 - Agentes con permisos irrestrictos.
-- Despliegues o acciones externas automáticas.
-- Gastos, suscripciones o uso obligatorio de APIs pagas.
-- Ejecución de inferencias cada segundo sin una tarea útil.
+- Auto-merge, despliegues o acciones externas automáticas.
+- Gastos o APIs pagas obligatorias.
+- Inferencia cada segundo sin una tarea útil.
 
 ## Regla de progreso
 
-Cada fase debe dejar código probado, documentación y una forma de reproducir sus resultados. No se avanza solo porque una demostración parezca funcionar. Las propuestas de los modelos son entradas no confiables: el evaluador y las políticas de EVO conservan la decisión.
+No avanzar una fase por entusiasmo o por una demostración aislada. Cada fase debe dejar código probado, documentación precisa y resultados reproducibles. El generador propone; el evaluador independiente decide; una persona conserva el control de integración.
