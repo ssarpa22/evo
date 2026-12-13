@@ -1,156 +1,120 @@
 # Arquitectura de EVO
 
-**Documento:** arquitectura objetivo y límites de implementación  
-**Estado del código:** núcleo determinista v0.1 implementado; recuperación manual de ciclos en esta rama; las capas de agentes y laboratorio siguen pendientes.  
-**Entorno inicial:** Windows 10 22H2, Intel i7-7500U, 16 GB RAM.
+**Estado:** núcleo determinista implementado; recepción de propuestas y garantías adicionales en rama de desarrollo 0.2.  
+**Equipo inicial:** Intel i7-7500U, 2 núcleos/4 hilos, 15,92 GB RAM, Intel HD 620, Windows 10 22H2.
 
-## 1. Principio central
+## 1. Propósito
 
-EVO debe ser un sistema de experimentación basada en evidencia, no un proceso que reescribe su código continuamente.
+EVO es un motor local de experimentación. Debe reducir el tiempo entre una hipótesis y una decisión sustentada por pruebas. No debe perseguir cambios por volumen ni ejecutar código generado sin aislamiento.
 
-El ciclo objetivo es:
+## 2. Capas
 
-1. Observar una tarea o resultado.
-2. Detectar una oportunidad de mejora.
-3. Formular una hipótesis verificable.
-4. Definir métricas y criterios antes de cambiar nada.
-5. Crear una propuesta acotada.
-6. Aplicarla en un entorno aislado.
-7. Ejecutar pruebas equivalentes sobre línea base y candidata.
-8. Rechazar ante fallos, regresiones o evidencia insuficiente.
-9. Registrar resultados y solicitar aprobación cuando corresponda.
+### 2.1 Generadores
 
-La inferencia debe ser activada por tareas o eventos, no ejecutarse en bucle cada segundo.
+Fuentes intercambiables de ideas: una persona, ChatGPT manual, un modelo local o un generador mock. Un generador solo produce contenido; no tiene autoridad de aceptación.
 
-## 2. Estado de implementación
+### 2.2 Contrato y validación de entrada
 
-| Componente | Estado |
-|---|---|
-| CLI | `init`, `doctor`, `cycle`, `status`, `history`; recuperación manual en esta rama |
-| Persistencia | SQLite para ciclos, experimentos, eventos y settings |
-| Motor de optimización | Búsqueda determinista de políticas de reintentos |
-| Evaluación | Puntuación matemática sobre escenarios sintéticos de optimización y holdout |
-| Diagnóstico de Ollama | Consulta opcional de `/api/tags`; no genera texto |
-| Generador de hipótesis | No implementado dentro de EVO |
-| Contrato JSON de propuestas | Pendiente |
-| Adaptador de generación Ollama | Pendiente |
-| Observador de métricas del sistema | Pendiente |
-| Sandbox de cambios de código | Pendiente |
-| Comparación de candidata y rollback | Pendiente |
-| Scheduler y límites de recursos | Pendiente |
+El contrato JSON v1 impone campos exactos, tipos, longitudes y límites de tamaño. Se rechazan claves duplicadas y constantes JSON no estándar. La propuesta se normaliza y recibe una huella SHA-256.
 
-## 3. Componentes objetivo
+La validación estructural no demuestra que una idea sea cierta, útil o segura. Esa decisión pertenece a una capa posterior.
 
-### Orquestador
+### 2.3 Memoria y persistencia
 
-Coordinará tareas y estados, aplicando límites de duración, concurrencia y recursos. Hoy el motor solo coordina el benchmark determinista.
+SQLite almacena ciclos, experimentos, eventos, settings y, en la rama 0.2, propuestas. Las propuestas equivalentes se deduplican por huella. Cada recepción genera un evento de auditoría.
 
-### Adaptadores de modelos
+El historial debe permitir reconstruir qué se propuso, qué se midió y por qué se decidió aceptar o rechazar. Backup y migraciones complejas siguen pendientes.
 
-Una interfaz común permitirá intercambiar generadores. El primer adaptador previsto es Ollama local, pero el núcleo debe seguir funcionando sin un modelo disponible. Las respuestas del generador se tratarán como entradas no confiables.
+### 2.4 Orquestador
 
-El diagnóstico actual de Ollama solo consulta el listado de modelos; no implementa `/api/chat` ni descarga modelos.
+El motor actual ejecuta una búsqueda determinista de políticas de reintentos. En la rama 0.2, los ciclos usan un lock exclusivo compartido con recuperación y una transacción única para guardar experimento, setting, finalización y evento.
 
-### Memoria y registro
+### 2.5 Evaluador
 
-SQLite guarda actualmente ciclos, experimentos, eventos y settings. Todavía no existe un modelo de datos específico para propuestas, versiones candidatas, prompts, modelos proveedores o artefactos de evaluación.
+La búsqueda actual selecciona usando escenarios sintéticos de optimización y acepta mediante un conjunto holdout separado. El holdout fijo y pequeño puede contaminarse con uso repetido; se necesita un conjunto final no consultado durante el desarrollo.
 
-Cada experimento futuro debería registrar, como mínimo: identificador, fecha, versión de EVO, hipótesis, generador/modelo, versión del contrato, referencia de la línea base, cambios propuestos, criterios, resultados, decisión y motivo.
+La futura evaluación de propuestas debe puntuar completitud, mecanismo causal, testabilidad, alcance, riesgo y costo. No debe confundir calidad de redacción con mérito técnico.
 
-### Observador
+### 2.6 Laboratorio
 
-La recolección de CPU, memoria, temperatura, latencia y calidad está prevista, pero no implementada. No presentar el diagnóstico actual como monitor de recursos.
+No implementado. Debe crear worktrees desechables, permitir solo rutas/comandos definidos, imponer timeout y límites, ejecutar baseline/candidata bajo condiciones equivalentes, guardar artefactos y permitir rollback.
 
-### Laboratorio de experimentos
+### 2.7 Proveedores de modelos
 
-Debe crear un directorio o worktree desechable por experimento, limitar archivos y comandos permitidos, ejecutar pruebas con timeout y preservar la rama estable. Esta capa aún no existe.
+Ollama hoy solo tiene un health check a `/api/tags`; no implementa generación. La integración futura debe ser opcional, local, con timeout, límites de tokens/contexto y validación estricta de salida. No habilitar herramientas ni ejecución de comandos del modelo.
 
-### Evaluador
-
-El benchmark actual separa escenarios de optimización y escenarios de validación. Los candidatos se ordenan únicamente con el primer conjunto; el motor conserva una política solo si supera el umbral de mejora en el conjunto de validación, que no participa en la selección. Ambos resultados se registran por experimento.
-
-Esta separación evita que la puntuación de selección sea también la única evidencia de aceptación. No garantiza generalización: los conjuntos siguen siendo sintéticos y diseñados manualmente. Para futuras evaluaciones de software, se requerirán pruebas de regresión independientes, métricas de calidad y límites de seguridad definidos antes del experimento.
-
-### Recuperación de ciclos
-
-Los ciclos comienzan con estado `running`. Si el proceso termina abruptamente, pueden quedar abiertos. La operación manual `recover` los marca como `interrupted` y registra un evento en una transacción. Debe ejecutarse solo cuando no haya otro ciclo activo; la exclusión automática de múltiples instancias sigue pendiente.
-
-### Políticas y permisos
-
-La futura lista permitida de herramientas debe definir argumentos, rutas, tiempo máximo y permisos. Las operaciones externas, destructivas, sensibles, con red o con costo requieren aprobación humana. El sistema actual no implementa todavía ese motor de permisos.
-
-## 4. Reglas de aceptación
-
-Una candidata futura solo podrá recomendarse para integración cuando:
-
-- las pruebas obligatorias finalicen correctamente;
-- no haya regresiones en métricas críticas;
-- la mejora mínima predefinida esté demostrada;
-- se respeten los límites de recursos;
-- el diff y los resultados queden registrados;
-- exista una forma comprobada de restaurar la línea base;
-- una persona apruebe los cambios de código durante las primeras fases.
-
-Un test que pasa no demuestra por sí solo que una modificación sea útil. Del mismo modo, una puntuación sintética mayor solo demuestra una mejora respecto de esa función objetivo y esos escenarios.
-
-## 5. Restricciones del equipo
-
-El equipo inicial tiene CPU de 2 núcleos/4 hilos y 16 GB RAM. Por eso:
-
-- ejecutar un único modelo a la vez;
-- empezar con modelos pequeños y medir antes de elegir;
-- limitar contexto, salida y timeout;
-- no ejecutar inferencias constantes;
-- pausar trabajos cuando el equipo esté ocupado;
-- reservar memoria y CPU para Windows;
-- no asumir aceleración de Intel HD 620.
-
-## 6. Qué significa «mejorarse a sí mismo»
-
-En EVO significa mejorar de forma verificable el software y los procesos que lo componen: instrucciones, herramientas, memoria, estrategias, orquestación, evaluaciones y adaptadores.
-
-No significa modificar los pesos internos de ChatGPT ni de un modelo remoto. El ajuste fino de modelos locales queda fuera del MVP y requiere una evaluación separada de datos, hardware y costo.
-
-## 7. Flujo lógico objetivo
+## 3. Flujo de datos
 
 ```text
-Tarea / evento
-     |
-     v
-Observación y memoria
-     |
-     v
-Hipótesis + criterios previos
-     |
-     v
-Generador (no confiable)
-     |
-     v
-Validación del contrato
-     |
-     v
-Laboratorio aislado
-     |
-     v
-Pruebas + métricas comparables
-     |
-     v
-Evaluador independiente
-     |
-     +----> Rechazar y registrar
-     |
-     v
-Revisión humana / aprobación
-     |
-     v
-Integración controlada + rollback disponible
+Problema observado
+      |
+      v
+Generador de hipótesis (no confiable)
+      |
+      v
+Contrato JSON v1 + límites
+      |
+      v
+Persistencia + huella + auditoría
+      |
+      v
+Evaluación de testabilidad y riesgo
+      |
+      v
+Plan experimental predefinido
+      |
+      v
+Laboratorio aislado (futuro)
+      |
+      v
+Pruebas baseline / candidata
+      |
+      v
+Evaluación independiente
+      |
+      +----> Rechazo documentado
+      |
+      v
+Revisión humana y aprobación
+      |
+      v
+Integración controlada + rollback
 ```
 
-## 8. Decisiones actuales
+## 4. Integridad y concurrencia
 
-- Python para el núcleo.
-- SQLite para persistencia local.
-- Git para versionado y trazabilidad.
-- Ollama como integración local opcional futura.
-- Sin n8n ni infraestructura externa en el MVP.
-- Sin ejecución de código generado ni despliegue automático.
+- Una sola operación de optimización o recuperación puede mantener el lock del archivo de base de datos.
+- El lock es advisory y protege procesos que usan el motor de EVO; herramientas externas que manipulen SQLite directamente quedan fuera.
+- Experimento, setting activo, finalización de ciclo y evento se escriben en una transacción.
+- Un fallo durante la transacción revierte todas esas escrituras.
+- Un ciclo fallido no se considera mejora.
+- Recuperación marca ciclos abiertos como interrumpidos y no fabrica resultados.
+
+## 5. Modelo de estados
+
+Ciclos: `running`, `completed`, `failed`, `interrupted`.
+
+Propuestas: `received` significa validada estructuralmente y almacenada. Estados de revisión y experimentación son futuros; todavía no hay transiciones automáticas.
+
+## 6. Seguridad
+
+- Las propuestas se tratan como datos, no como instrucciones.
+- No se utiliza `eval`, `exec`, shell de propuestas ni importación dinámica.
+- No se leen secretos ni se ejecutan cambios de código.
+- Las acciones externas, destructivas, con red o costo requieren aprobación humana.
+- La integración futura exige sandbox, allowlist, límites y rollback.
+- No exponer Ollama ni interfaces administrativas a internet.
+
+## 7. Rendimiento en el hardware inicial
+
+- Un modelo local a la vez.
+- No asumir aceleración por Intel HD 620.
+- No hacer inferencia permanente.
+- Limitar contexto, salida, timeout y procesos.
+- Priorizar validaciones deterministas baratas antes de llamar a un modelo.
+- Cachear solo resultados cuya identidad incluya código, dataset, parámetros y versión del evaluador.
+- Mantener el modo sin LLM completamente funcional.
+
+## 8. Qué significa auto-mejora
+
+Mejorar el software que rodea al sistema: sus instrucciones, herramientas, memoria, procesos, evaluaciones, estrategias y adaptadores. No significa modificar los pesos de ChatGPT. La mejora solo se reconoce cuando supera criterios previos en pruebas independientes.
