@@ -15,6 +15,7 @@ from . import __version__
 from .db import Store
 from .engine import ACTIVE_POLICY_KEY, run_optimization_cycle
 from .evaluation import evaluate_proposal
+from .experiment_planning import build_experiment_plan
 from .ollama import get_ollama_status
 from .proposals import MAX_PROPOSAL_BYTES, parse_proposal_json
 
@@ -84,6 +85,14 @@ def build_parser() -> argparse.ArgumentParser:
         "decisions", help="List the immutable human decision history."
     )
     decisions_parser.add_argument("proposal_id", help="Proposal UUID.")
+    plan_parser = proposal_commands.add_parser(
+        "plan", help="Create a non-executable experiment plan draft after human acceptance."
+    )
+    plan_parser.add_argument("proposal_id", help="Proposal UUID.")
+    plans_parser = proposal_commands.add_parser(
+        "plans", help="List immutable experiment plan drafts for one proposal."
+    )
+    plans_parser.add_argument("proposal_id", help="Proposal UUID.")
 
     commands.add_parser(
         "recover",
@@ -236,6 +245,40 @@ def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
             print("Proposal not found.", file=sys.stderr)
             return 1
         print(json.dumps(store.proposal_decisions(args.proposal_id), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.proposal_command == "plan":
+        record = store.get_proposal(args.proposal_id)
+        if record is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        reviews = store.proposal_reviews(args.proposal_id)
+        decisions = store.proposal_decisions(args.proposal_id)
+        if not reviews:
+            print("Proposal must be reviewed before planning.", file=sys.stderr)
+            return 2
+        if not decisions or decisions[0]["decision"] != "accept":
+            print("The latest human decision must be accept before planning.", file=sys.stderr)
+            return 2
+        try:
+            plan = build_experiment_plan(
+                args.proposal_id, record["fingerprint"], record["payload"],
+                reviews[0], decisions[0],
+            )
+            saved, created = store.create_experiment_plan(args.proposal_id, plan)
+        except ValueError as exc:
+            print(f"Plan rejected: {exc}", file=sys.stderr)
+            return 2
+        saved["created"] = created
+        print(json.dumps(saved, ensure_ascii=False, indent=2))
+        print("Draft only: no workspace was created and no code or command was executed.")
+        return 0
+
+    if args.proposal_command == "plans":
+        if store.get_proposal(args.proposal_id) is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        print(json.dumps(store.experiment_plans(args.proposal_id), ensure_ascii=False, indent=2))
         return 0
 
     if args.proposal_command == "show":
