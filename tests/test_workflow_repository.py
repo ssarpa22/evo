@@ -1,4 +1,6 @@
 import json
+import shutil
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -207,6 +209,46 @@ class PersistentWorkflowTests(unittest.TestCase):
                     rationale="Skip gates.", evidence_ref="evidence:1",
                 )
             self.assertEqual(len(repository.get(workflow["workflow_id"])["events"]), 0)
+
+
+    def test_export_import_transfers_to_database_with_matching_source_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "source.sqlite3"
+            store, proposal_id = make_store(source_path)
+            source_repository = WorkflowRepository(source_path)
+            workflow, _ = source_repository.start(proposal_id)
+            source_repository.transition(
+                workflow["workflow_id"], "approved", actor="human",
+                rationale="Approved.", human_approval=True,
+            )
+            exported = source_repository.export(workflow["workflow_id"])
+
+            destination_path = Path(directory) / "destination.sqlite3"
+            shutil.copy2(source_path, destination_path)
+            with sqlite3.connect(destination_path) as connection:
+                connection.execute("DROP TRIGGER research_workflow_events_no_update")
+                connection.execute("DROP TRIGGER research_workflow_events_no_delete")
+                connection.execute("DROP TABLE research_workflow_events")
+                connection.execute("DROP TABLE research_workflows")
+                connection.execute("DROP TABLE evo_workflow_meta")
+
+            destination = WorkflowRepository(destination_path)
+            imported, created = destination.import_record(exported)
+            self.assertTrue(created)
+            self.assertEqual(imported["state"], "approved")
+            self.assertTrue(imported["history_valid"])
+            self.assertEqual(len(imported["events"]), 1)
+
+    def test_workflow_schema_is_additive_to_existing_evo_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store, _ = make_store(Path(directory) / "evo.sqlite3")
+            with store.connection() as connection:
+                before = connection.execute("PRAGMA user_version").fetchone()[0]
+            WorkflowRepository(store.path).initialize()
+            with store.connection() as connection:
+                after = connection.execute("PRAGMA user_version").fetchone()[0]
+            self.assertEqual(before, 3)
+            self.assertEqual(after, 3)
 
 
 if __name__ == "__main__":
