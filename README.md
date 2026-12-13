@@ -27,7 +27,7 @@
 | Recuperar ciclos incompletos | Implementado; manual y con lock de proceso |
 | Validar y almacenar propuestas JSON | Implementado en esta rama |
 | Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
-| Generar propuestas con Ollama | Pendiente |
+| Generar propuestas con Ollama | Implementado en 1.4; solo loopback local, requiere revisión humana |
 | Triage determinista y explicable de propuestas | Implementado en esta rama; heurístico |
 | Historial inmutable de evaluaciones y decisiones humanas | Implementado en esta rama; SQLite v2 |
 | Borradores de planes experimentales con aceptación humana previa | Implementado; SQLite v3; no ejecutables |
@@ -148,6 +148,10 @@ La registry permite reclamar un holdout una sola vez por dataset y rechaza el us
 ## Worker en proceso separado (EVO 1.3)
 
 El benchmark interno allowlisted puede ejecutarse mediante `run_in_worker()` en un proceso Python hijo. El padre usa un comando fijo sin shell, envía JSON por stdin, limita el entorno heredado, valida la respuesta y aplica un timeout real de pared. No ejecuta código de propuestas. **No es un sandbox del sistema operativo**: todavía no deshabilita red ni aplica cuotas de memoria/CPU o permisos de filesystem. Ver [worker acotado](docs/BOUNDED-WORKER.md).
+
+## Generación local de propuestas (EVO 1.4)
+
+EVO incluye un proveedor mock determinista y un adaptador opcional para Ollama local. El adaptador acepta únicamente HTTP en loopback numérico, deshabilita redirects y proxies, limita timeout y tamaño de respuesta, y valida la salida con el contrato JSON estricto. La propuesta generada queda en memoria: no se guarda ni se aprueba automáticamente. Ver [generación local](docs/LOCAL-GENERATION.md).
 
 ## Recuperar ciclos interrumpidos
 
