@@ -1,7 +1,7 @@
 # Arquitectura de EVO
 
 **Documento:** arquitectura objetivo y límites de implementación  
-**Estado del código:** núcleo determinista v0.1 implementado; las capas de agentes y laboratorio siguen pendientes.  
+**Estado del código:** núcleo determinista v0.1 implementado; recuperación manual de ciclos en esta rama; las capas de agentes y laboratorio siguen pendientes.  
 **Entorno inicial:** Windows 10 22H2, Intel i7-7500U, 16 GB RAM.
 
 ## 1. Principio central
@@ -24,12 +24,12 @@ La inferencia debe ser activada por tareas o eventos, no ejecutarse en bucle cad
 
 ## 2. Estado de implementación
 
-| Componente | Estado verificable |
+| Componente | Estado |
 |---|---|
-| CLI | Implementada: `init`, `doctor`, `cycle`, `status`, `history` |
+| CLI | `init`, `doctor`, `cycle`, `status`, `history`; recuperación manual en esta rama |
 | Persistencia | SQLite para ciclos, experimentos, eventos y settings |
 | Motor de optimización | Búsqueda determinista de políticas de reintentos |
-| Evaluación | Puntuación matemática sobre escenarios sintéticos fijos |
+| Evaluación | Puntuación matemática sobre escenarios sintéticos de optimización y holdout |
 | Diagnóstico de Ollama | Consulta opcional de `/api/tags`; no genera texto |
 | Generador de hipótesis | No implementado dentro de EVO |
 | Contrato JSON de propuestas | Pendiente |
@@ -67,9 +67,13 @@ Debe crear un directorio o worktree desechable por experimento, limitar archivos
 
 ### Evaluador
 
-El benchmark actual ya separa escenarios de optimización y escenarios de validación. Los candidatos se ordenan únicamente con el primer conjunto; el motor conserva una política solo si supera el umbral de mejora en el conjunto de validación, que no participa en la selección. Ambos resultados se registran por experimento.
+El benchmark actual separa escenarios de optimización y escenarios de validación. Los candidatos se ordenan únicamente con el primer conjunto; el motor conserva una política solo si supera el umbral de mejora en el conjunto de validación, que no participa en la selección. Ambos resultados se registran por experimento.
 
 Esta separación evita que la puntuación de selección sea también la única evidencia de aceptación. No garantiza generalización: los conjuntos siguen siendo sintéticos y diseñados manualmente. Para futuras evaluaciones de software, se requerirán pruebas de regresión independientes, métricas de calidad y límites de seguridad definidos antes del experimento.
+
+### Recuperación de ciclos
+
+Los ciclos comienzan con estado `running`. Si el proceso termina abruptamente, pueden quedar abiertos. La operación manual `recover` los marca como `interrupted` y registra un evento en una transacción. Debe ejecutarse solo cuando no haya otro ciclo activo; la exclusión automática de múltiples instancias sigue pendiente.
 
 ### Políticas y permisos
 
