@@ -1,0 +1,10 @@
+[project]
+name = "evo-local"
+version = "0.1.0"
+description = "A local, measurable self-improvement experiment engine."
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.evo]
+database-name = "evo.sqlite3"
+default-cycle-count = 1
