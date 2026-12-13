@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -96,8 +97,8 @@ class OllamaProposalGenerator:
 
     def __init__(self, model: str, *, base_url: str = DEFAULT_OLLAMA_URL,
                  timeout_seconds: float = 90.0, keep_alive: str = "0"):
-        if not isinstance(model, str) or not model.strip() or len(model) > 128:
-            raise ValueError("model must be a non-empty name of at most 128 characters")
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,69}", model):
+            raise ValueError("model must be a valid local model tag of at most 70 safe characters")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
             raise ValueError("timeout_seconds must be a finite number")
         if not math.isfinite(timeout_seconds) or not 1 <= timeout_seconds <= 120:
