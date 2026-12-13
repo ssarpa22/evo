@@ -12,7 +12,7 @@
 
 **Integrado en `main` (EVO 0.2):** contrato JSON estricto, recepción idempotente de propuestas, CLI `proposal add/list/show`, finalización transaccional, lock compartido con recuperación y CI Windows/Linux con Python 3.12/3.13. PR #7 validado localmente con 41 tests y CI aprobada en los cuatro entornos.
 
-**Todavía pendiente:** evaluación semántica de propuestas, generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler. Recibir una propuesta no significa aprobarla ni ejecutarla.
+**En esta rama de desarrollo:** rúbrica determinista de triage para propuestas (`proposal evaluate`), con puntuación explicable, versión y advertencias. Es una heurística léxica, no una evaluación semántica ni una aprobación. Siguen pendientes la persistencia de revisiones, memoria de decisiones, generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler. Recibir o puntuar una propuesta no significa aprobarla ni ejecutarla.
 
 ## Qué puede hacer hoy
 
@@ -26,7 +26,7 @@
 | Validar y almacenar propuestas JSON | Implementado en esta rama |
 | Evitar propuestas duplicadas por huella SHA-256 | Implementado en esta rama |
 | Generar propuestas con Ollama | Pendiente |
-| Evaluar automáticamente si una propuesta es correcta/útil | Pendiente |
+| Triage determinista y explicable de propuestas | En esta rama; heurístico y de solo lectura |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
@@ -39,7 +39,7 @@
 5. **Laboratorio:** futuro entorno desechable para ejecutar pruebas y comparar una candidata con una línea base.
 6. **Control humano:** integración de código, permisos, dependencias, red y acciones externas requieren aprobación.
 
-El generador nunca decide si su propia propuesta se acepta. Ver [Arquitectura](docs/ARCHITECTURE.md), [Contrato de propuestas](docs/PROPOSAL-CONTRACT.md) y [Ciclo experimental](docs/EXPERIMENT-LOOP.md).
+El generador nunca decide si su propia propuesta se acepta. Ver [Arquitectura](docs/ARCHITECTURE.md), [Contrato de propuestas](docs/PROPOSAL-CONTRACT.md), [Evaluación de propuestas](docs/PROPOSAL-EVALUATION.md) y [Ciclo experimental](docs/EXPERIMENT-LOOP.md).
 
 ## Instalación y ejecución en Windows
 
