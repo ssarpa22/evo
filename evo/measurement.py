@@ -168,6 +168,7 @@ class MeasurementRegistry:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS measurement_manifests (
                     fingerprint TEXT PRIMARY KEY,
+                    dataset_fingerprint TEXT NOT NULL UNIQUE,
                     role TEXT NOT NULL CHECK(role IN ('exploratory','holdout')),
                     payload TEXT NOT NULL,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -207,8 +208,8 @@ class MeasurementRegistry:
                     raise ValueError("manifest fingerprint collision")
                 return {"fingerprint": manifest.fingerprint, "created": False, "role": manifest.role}
             db.execute(
-                "INSERT INTO measurement_manifests(fingerprint, role, payload) VALUES(?,?,?)",
-                (manifest.fingerprint, manifest.role, payload),
+                "INSERT INTO measurement_manifests(fingerprint, dataset_fingerprint, role, payload) VALUES(?,?,?,?)",
+                (manifest.fingerprint, manifest.dataset_fingerprint, manifest.role, payload),
             )
         return {"fingerprint": manifest.fingerprint, "created": True, "role": manifest.role}
 
