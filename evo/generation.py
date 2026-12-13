@@ -10,7 +10,7 @@ import math
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .ollama import DEFAULT_OLLAMA_URL
 from .proposals import MAX_PROPOSAL_BYTES, Proposal, parse_proposal_json
@@ -153,7 +153,7 @@ Problem statement:
             headers={"Accept": "application/json", "Content-Type": "application/json"},
             method="POST",
         )
-        opener = build_opener(_NoRedirect)
+        opener = build_opener(ProxyHandler({}), _NoRedirect)
         try:
             with opener.open(request, timeout=self.timeout_seconds) as response:
                 raw = response.read(MAX_MODEL_RESPONSE_BYTES + 1)
