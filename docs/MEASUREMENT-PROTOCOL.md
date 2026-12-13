@@ -59,7 +59,7 @@ The registry stores fingerprints and metadata, not dataset contents. It cannot p
 
 ## Paired descriptive summary
 
-`summarize_measurements(baseline, candidate, direction=...)` requires equal-length paired arrays and a configurable minimum sample count. It rejects booleans only for the sample-policy argument, non-numeric values, NaN, infinity, and unequal sample sizes.
+`summarize_measurements(baseline, candidate, direction=...)` requires equal-length paired arrays and a configurable minimum sample count. It rejects booleans and strings as observations, non-finite values, invalid sample policies, and unequal sample sizes.
 
 It reports wins/losses/ties, median oriented improvement, relative median improvement when the baseline median is nonzero, median, quartiles, MAD, minimum, and maximum.
 
