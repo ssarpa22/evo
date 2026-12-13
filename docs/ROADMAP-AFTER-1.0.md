@@ -11,11 +11,12 @@ EVO 1.0 establishes a governed research workflow. The next versions should deepe
 - Evidence references are stored as opaque identifiers; EVO does not yet prove that an external evidence record exists.
 - Keep every transition explicit; no scheduler, background worker, or automatic execution.
 
-## 1.2 — Measurement quality
-- Define benchmark manifests with metric direction, unit, environment fingerprint, baseline protocol, and dataset version.
-- Add repeatability checks and robust outlier reporting.
-- Separate exploratory measurements from holdout acceptance evidence.
-- Never infer significance from a small sample or synthetic benchmark.
+## 1.2 — Measurement quality (implemented in this branch)
+- Immutable benchmark manifests with metric direction, unit, workload/environment/dataset fingerprints, baseline/candidate revisions, repetitions, warmups, and seed.
+- Canonical SHA-256 protocol fingerprints and append-only SQLite registry.
+- Exploratory/holdout roles with single-use holdout claims through the registry API.
+- Paired descriptive summaries with median, quartiles, MAD, wins/losses/ties, and strict sample/value validation.
+- No significance or causal claims; registry controls are application-level guardrails, not an OS security boundary.
 
 ## 1.3 — Real worker isolation design
 - Threat-model the worker before implementation.
