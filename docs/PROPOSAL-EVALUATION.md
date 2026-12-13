@@ -16,7 +16,7 @@ El comando `evaluate` devuelve JSON con puntuación de 0 a 100, clasificación, 
 .\.venv\Scripts\python.exe -m evo proposal reviews ID_DE_PROPUESTA
 ```
 
-Los snapshots conservan el resultado completo y la fecha. Una nueva versión de rúbrica puede producir un snapshot separado; no sobrescribe la versión anterior.
+Los snapshots conservan el resultado completo y la fecha. Una nueva versión de rúbrica puede producir un snapshot separado; no sobrescribe la versión anterior. Los borradores de planes también tienen versión propia (`plan_version`): una versión nueva agrega otro snapshot en vez de modificar el anterior.
 
 ## Dimensiones y pesos
 
