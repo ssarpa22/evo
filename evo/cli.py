@@ -19,6 +19,7 @@ from .experiment_planning import build_experiment_plan
 from .ollama import get_ollama_status
 from .proposals import MAX_PROPOSAL_BYTES, parse_proposal_json
 from .workflow_repository import WorkflowRepository
+from .generation import GenerationError, MockProposalGenerator, OllamaProposalGenerator
 
 
 def default_home() -> Path:
@@ -94,6 +95,13 @@ def build_parser() -> argparse.ArgumentParser:
         "plans", help="List immutable experiment plan drafts for one proposal."
     )
     plans_parser.add_argument("proposal_id", help="Proposal UUID.")
+    generate_parser = proposal_commands.add_parser(
+        "generate", help="Generate an inert proposal draft (never stores or approves it)."
+    )
+    generate_parser.add_argument("--problem", required=True, help="Observed problem to investigate.")
+    generate_parser.add_argument("--provider", choices=("mock", "ollama"), default="mock")
+    generate_parser.add_argument("--model", help="Local Ollama model name (required for --provider ollama).")
+    generate_parser.add_argument("--timeout", type=float, default=90.0, help="Ollama timeout in seconds (1-120).")
 
     workflow_parser = commands.add_parser(
         "workflow", help="Persist, resume, verify, and transfer proposal research workflows."
@@ -183,6 +191,25 @@ def _print_history(store: Store, limit: int) -> int:
         print(f"  Baseline: {row['baseline_json']}")
         print(f"  Candidate: {row['candidate_json']}")
         print(f"  Metrics: {row['metrics_json']}")
+    return 0
+
+
+def _handle_generation(args: argparse.Namespace) -> int:
+    try:
+        if args.provider == "mock":
+            if args.model:
+                raise ValueError("--model is only valid with --provider ollama")
+            generator = MockProposalGenerator()
+        else:
+            if not args.model:
+                raise ValueError("--model is required with --provider ollama")
+            generator = OllamaProposalGenerator(args.model, timeout_seconds=args.timeout)
+        proposal = generator.generate(args.problem)
+    except (OSError, TypeError, ValueError, GenerationError) as exc:
+        print(f"Generation failed: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(proposal.to_payload(), ensure_ascii=False, indent=2))
+    print("Draft only: not stored, approved, or executed.", file=sys.stderr)
     return 0
 
 
@@ -373,6 +400,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     store = Store(args.home / "evo.sqlite3")
+
+    if args.command == "proposal" and args.proposal_command == "generate":
+        return _handle_generation(args)
 
     if args.command == "init":
         store.initialize()

@@ -31,12 +31,12 @@ EVO 1.0 establishes a governed research workflow. The next versions should deepe
 - Add kill/recovery tests and verify cleanup on Windows and Linux.
 - Keep proposal-generated code disabled until the isolation checks pass independently.
 
-## 1.4 — Optional model adapters
-- Add a provider-neutral interface and a deterministic mock provider first.
-- Keep local model use optional and user-triggered.
-- Treat every model output as untrusted proposal data.
-- Add provenance, prompt/version tracking, cost/resource limits, and graceful failure handling.
-- Never let a model approve its own output.
+## 1.4 — Optional local model adapter (implemented in this branch)
+- Provider-neutral proposal generation interface and deterministic offline mock.
+- Optional Ollama generation restricted to numeric loopback; redirects and proxies disabled.
+- Strict JSON proposal contract, duplicate-key rejection, bounded timeout/output, and provenance override.
+- Generation returns an inert in-memory proposal; it never stores or approves its own output.
+- Remote model providers and tool calling remain out of scope.
 
 ## 1.5 — Human-operated integration
 - Generate reviewable patch artifacts only after an experiment has evidence.

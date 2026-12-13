@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 2026-12-13
+
+- Added a provider-neutral proposal generation interface and deterministic offline mock.
+- Added optional loopback-only Ollama generation with strict proposal-contract validation.
+- Disabled redirects and proxy routing; bounded prompt, response size, timeout, and model output.
+- Generated proposals remain inert and require explicit human review and storage.
+
+
 ## 1.3.0 — 2026-12-13
 
 - Added a bounded child-process runner for the existing fixed, allowlisted experiment operation.

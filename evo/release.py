@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 1.3."""
+"""Read-only release-readiness checks for EVO 1.4."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -15,6 +15,7 @@ from .proposals import parse_proposal_json
 from .workflow_repository import WorkflowRepository
 from .measurement import MeasurementManifest, MeasurementRegistry, summarize_measurements
 from .worker_runner import run_in_worker
+from .generation import MockProposalGenerator
 import json
 
 
@@ -25,7 +26,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "1.3.0", f"package version: {__version__}")
+    record("package_version", __version__ == "1.4.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -131,8 +132,17 @@ def run_release_check() -> dict[str, Any]:
                "fixed allowlisted operation completes in a bounded child process")
     except (OSError, TypeError, ValueError, RuntimeError, TimeoutError) as exc:
         record("bounded_worker", False, str(exc))
+    try:
+        generated = MockProposalGenerator().generate(
+            "A repeated local validation step consumes unnecessary time."
+        )
+        record("proposal_generation_contract", generated.created_by == "mock:deterministic-v1"
+               and bool(generated.fingerprint),
+               "offline mock provider returns a validated inert proposal")
+    except (TypeError, ValueError, RuntimeError) as exc:
+        record("proposal_generation_contract", False, str(exc))
     return {
-        "release_version": "1.3.0",
+        "release_version": "1.4.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),
