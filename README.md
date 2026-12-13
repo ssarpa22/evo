@@ -12,7 +12,7 @@
 
 **Integrado en `main` (EVO 0.2):** contrato JSON estricto, recepción idempotente de propuestas, CLI `proposal add/list/show`, finalización transaccional, lock compartido con recuperación y CI Windows/Linux con Python 3.12/3.13. PR #7 validado localmente con 41 tests y CI aprobada en los cuatro entornos.
 
-**En esta rama de desarrollo (EVO 0.4):** además del triage léxico `proposal evaluate`, se incorporan snapshots persistentes e inmutables con `proposal review/reviews` y decisiones humanas append-only con `proposal decide/decisions`. SQLite migra de esquema v1 a v2. Las decisiones no cambian el estado de la propuesta ni autorizan ejecución. Siguen pendientes el generador mock, adaptador de generación Ollama, laboratorio aislado de código, métricas de recursos y scheduler.
+**En esta rama de desarrollo (EVO 0.5):** además del triage léxico `proposal evaluate`, se incorporan snapshots persistentes e inmutables (`proposal review/reviews`), decisiones humanas append-only (`proposal decide/decisions`) y borradores de planes experimentales (`proposal plan/plans`). SQLite migra de esquema v1 a v3 sin reemplazar los registros anteriores. Los planes requieren una decisión humana `accept`, quedan vinculados a la revisión exacta y no autorizan ejecución. Siguen pendientes el generador mock, el adaptador de generación Ollama y el laboratorio aislado de código.
 
 ## Qué puede hacer hoy
 
@@ -87,7 +87,16 @@ Registrar una decisión humana (requiere una evaluación persistida):
 .\.venv\Scripts\python.exe -m evo proposal decisions ID_DE_PROPUESTA
 ```
 
-Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa únicamente que una persona considera que puede pasar a diseño de experimento; no ejecuta ni integra cambios. Los snapshots y decisiones se conservan como registros inmutables.\n\nCrear y consultar un borrador de experimento (solo después de la decisión humana `accept`):\n\n```powershell\n.\\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA\n.\\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA\n```\n\nEl plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
+Las decisiones válidas son `accept`, `reject` y `revise`. `accept` significa únicamente que una persona considera que puede pasar a diseño de experimento; no ejecuta ni integra cambios. Los snapshots y decisiones se conservan como registros inmutables.
+
+Crear y consultar un borrador de experimento (solo después de la decisión humana `accept`):
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA
+.\\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA
+```
+
+El plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.\n\nCrear y consultar un borrador de experimento (solo después de la decisión humana `accept`):\n\n```powershell\n.\\.venv\\Scripts\\python.exe -m evo proposal plan ID_DE_PROPUESTA\n.\\.venv\\Scripts\\python.exe -m evo proposal plans ID_DE_PROPUESTA\n```\n\nEl plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
 
 ## Recuperar ciclos interrumpidos
 
