@@ -362,6 +362,9 @@ class StoreTests(unittest.TestCase):
             review, _ = store.record_proposal_review(
                 saved["proposal_id"], {"rubric_version": "1.0", "score": 60}
             )
+            decision = store.record_proposal_decision(
+                saved["proposal_id"], decision="revise", actor="human", rationale="Keep revising."
+            )
             with store.connection() as connection:
                 connection.execute("DROP TRIGGER experiment_plans_no_update")
                 connection.execute("DROP TRIGGER experiment_plans_no_delete")
@@ -369,6 +372,7 @@ class StoreTests(unittest.TestCase):
                 connection.execute("PRAGMA user_version = 2")
             store.initialize()
             self.assertEqual(store.proposal_reviews(saved["proposal_id"])[0]["id"], review["id"])
+            self.assertEqual(store.proposal_decisions(saved["proposal_id"])[0]["id"], decision["id"])
             with store.connection() as connection:
                 self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
 
