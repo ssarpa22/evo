@@ -113,6 +113,7 @@ class WorkflowRepository:
         """Start or return the workflow for the latest accepted plan of a proposal."""
         self.initialize()
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             proposal = connection.execute(
                 "SELECT fingerprint FROM proposals WHERE proposal_id=?", (proposal_id,)
             ).fetchone()
