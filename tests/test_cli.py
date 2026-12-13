@@ -105,7 +105,7 @@ class ProposalCliTests(unittest.TestCase):
                 )
             review = json.loads(reviewed.getvalue())
             self.assertTrue(review["created"])
-            self.assertEqual(review["result"]["rubric_version"], "1.0")
+            self.assertEqual(review["result"]["rubric_version"], "1.1")
 
             repeated = io.StringIO()
             with redirect_stdout(repeated):
