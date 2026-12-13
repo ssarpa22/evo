@@ -48,6 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
     history_parser = commands.add_parser("history", help="Show recent experiment history.")
     history_parser.add_argument("--limit", type=int, default=10, help="Number of rows (1-100).")
 
+    commands.add_parser(
+        "recover",
+        help="Mark orphaned running cycles as interrupted (only when no cycle is active).",
+    )
+
     return parser
 
 
@@ -79,6 +84,7 @@ def _print_status(store: Store) -> int:
     print(f"Cycles: {stats['cycles']}")
     print(f"Accepted improvements: {stats['accepted_cycles']}")
     print(f"Failed cycles: {stats['failed_cycles']}")
+    print(f"Interrupted cycles: {stats['interrupted_cycles']}")
     print(f"Experiments: {stats['experiments']}")
     print(f"Events: {stats['events']}")
     print(f"Active retry policy: {policy or 'default (not optimized yet)'}")
@@ -120,7 +126,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "doctor":
         return _print_doctor(args.home)
 
-    if args.command in {"cycle", "status", "history"} and not store.path.exists():
+    if args.command in {"cycle", "status", "history", "recover"} and not store.path.exists():
         print("EVO is not initialized. Run: python -m evo init", file=sys.stderr)
         return 2
 
@@ -147,6 +153,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "history":
         return _print_history(store, args.limit)
+
+    if args.command == "recover":
+        print(
+            "Warning: run this only after confirming that no EVO cycle is active.",
+            file=sys.stderr,
+        )
+        recovered = store.recover_interrupted_cycles()
+        print(f"Recovered cycles: {recovered}")
+        return 0
 
     parser.error("Unknown command.")
     return 2

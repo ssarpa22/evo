@@ -17,12 +17,10 @@
 - [x] Persistencia SQLite de ciclos, experimentos, eventos y settings.
 - [x] Benchmark sintético determinista de política de reintentos.
 - [x] Búsqueda acotada de 72 candidatos.
-- [x] Ejecución local reportada: un candidato aceptado y un segundo ciclo sin cambios.
-- [x] Seis tests base aprobados localmente en la rama inicial.
-- [x] Validación estricta de políticas y escenarios: tipos, booleanos, NaN, infinitos y rangos.
+- [x] Validación estricta de políticas y escenarios.
 - [x] Pesos normalizados para evitar overflow en la agregación.
-
-**Robustez:** validación estricta de políticas y escenarios implementada; CI Windows/Python 3.12 aprobó los cambios de validación. La prueba local ampliada del usuario sigue pendiente. Quedan fallos de almacenamiento, ciclos interrumpidos y límites de datos persistidos.
+- [x] Suite local ampliada: 19 tests aprobados.
+- [ ] Recuperación manual de ciclos interrumpidos: implementación y CI en esta rama; falta validación local.
 
 **Aceptación:** núcleo v0.1 funcional en el equipo del usuario; no equivale a un sistema autónomo de mejora de código.
 
@@ -32,19 +30,17 @@
 - [x] Elegir candidatos solo con métricas de optimización.
 - [x] Aceptar cambios solo si mejoran el conjunto de validación.
 - [x] Registrar métricas de ambos conjuntos en cada experimento.
-- [ ] Validar el nuevo flujo en la notebook del usuario.
+- [x] Ejecución local reportada: primer ciclo mejora holdout; segundo ciclo no cambia la política.
 
 **Límite:** los dos conjuntos siguen siendo sintéticos y pequeños. La separación reduce el sobreajuste directo, pero no acredita rendimiento real ni generalización a tráfico externo.
 
 ## Fase 2 — Propuestas estructuradas
 
-- [x] Primera revisión manual asistida por ChatGPT documentada.
-- [x] Propuesta de endurecimiento de `RetryPolicy` implementada en rama separada.
-- [ ] Ejecutar suite ampliada local y confirmar CI del head actual.
 - [ ] Definir esquema JSON versionado de propuestas.
 - [ ] Añadir validador estricto de esquema y límites de tamaño.
 - [ ] Registrar proveedor, modelo, versión de prompt/contrato, hipótesis y decisión.
 - [ ] Implementar generador mock determinista.
+- [ ] Probar propuestas válidas, malformadas, excesivas y contradictorias.
 
 **Aceptación:** una propuesta puede recibirse y registrarse como dato, validarse sin ejecutarse y evaluarse con criterios independientes.
 

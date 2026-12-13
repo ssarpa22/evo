@@ -6,13 +6,13 @@
 
 ## Estado real del proyecto
 
-**Implementado y probado localmente:** núcleo Python/SQLite v0.1, CLI, registro de ciclos y experimentos, benchmark sintético determinista, búsqueda acotada de 72 políticas y diagnóstico opcional de Ollama.
+**Implementado:** núcleo Python/SQLite v0.1, CLI, registro de ciclos y experimentos, benchmark sintético determinista, búsqueda acotada de 72 políticas, validación independiente holdout y recuperación manual de ciclos interrumpidos.
 
-**En validación:** primera propuesta manual asistida por ChatGPT, en una rama separada. El PR #2 sigue abierto y en borrador; todavía no debe considerarse integrado ni aprobado.
+**Validación local reportada el 13 de diciembre de 2026:** 19 tests aprobados; un ciclo aceptó una política por mejorar el puntaje holdout y el siguiente no encontró una mejora adicional. Los resultados pertenecen exclusivamente al benchmark sintético.
 
-**Todavía no implementado:** generación automática de hipótesis, integración de generación con Ollama, ejecución de cambios de código en sandbox, comparación de ramas candidatas, rollback automático y programación continua.
+**Todavía no implementado:** contrato JSON de propuestas, generador mock, generación con Ollama, ejecución de cambios de código en sandbox, comparación de ramas candidatas, rollback automático y programación continua.
 
-Consultar el [auditoría de implementación y brechas](docs/IMPLEMENTATION-AUDIT.md) para distinguir código existente, evidencia y trabajo pendiente.
+Consultar la [auditoría de implementación y brechas](docs/IMPLEMENTATION-AUDIT.md) para distinguir código existente, evidencia y trabajo pendiente.
 
 ## Objetivos
 
@@ -77,12 +77,22 @@ Si el entorno virtual ya existe, no hace falta recrearlo. No es necesario activa
 
 Los datos se guardan en `%LOCALAPPDATA%\EVO` en Windows, fuera del repositorio.
 
+### Recuperar ciclos interrumpidos
+
+Si EVO se cerró abruptamente, puede quedar un ciclo con estado `running`. Después de confirmar que no hay ningún ciclo EVO activo, ejecutar:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo recover
+.\.venv\Scripts\python.exe -m evo status
+```
+
+La recuperación marca esos ciclos como `interrupted` y registra un evento de auditoría. No inventa métricas ni crea experimentos faltantes. **No ejecutar `recover` mientras otro proceso EVO esté trabajando**, porque la operación es deliberadamente manual y marca todos los ciclos que sigan en estado `running`.
+
 ## Evaluación del benchmark
 
 El optimizador selecciona candidatos usando un conjunto de escenarios sintéticos de optimización y luego calcula sus métricas sobre un conjunto separado de validación. Los escenarios de validación no intervienen en la clasificación de candidatos; el motor solo acepta si la puntuación de validación mejora más que el umbral configurado.
 
 Esta separación reduce el riesgo de sobreajuste directo al conjunto usado para buscar, pero **no convierte el benchmark en una prueba de producción**: ambos conjuntos siguen siendo sintéticos, pequeños y definidos manualmente. Los resultados deben interpretarse como evidencia dentro de ese modelo, no como rendimiento real.
-
 
 ## Criterio de éxito del MVP
 

@@ -140,6 +140,45 @@ class Store:
                 ),
             )
 
+    def recover_interrupted_cycles(self) -> int:
+        """Mark orphaned running cycles as interrupted, with an audit event.
+
+        This is an explicit recovery operation. Call it only after confirming
+        that no EVO cycle is currently running, so an active cycle is not
+        mistaken for an abandoned one.
+        """
+        summary = (
+            "Marked interrupted: no completion record was found. "
+            "The experiment result, if any, was not assumed to be successful."
+        )
+        with self.connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE cycles
+                SET finished_at = ?, status = 'interrupted',
+                    accepted = 0, summary = ?
+                WHERE status = 'running'
+                """,
+                (utc_now(), summary),
+            )
+            recovered = int(cursor.rowcount)
+            if recovered:
+                connection.execute(
+                    """
+                    INSERT INTO events
+                        (occurred_at, level, event_type, message, details_json)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        utc_now(),
+                        "WARNING",
+                        "cycles_recovered",
+                        f"Recovered {recovered} interrupted cycle(s).",
+                        json.dumps({"recovered_cycles": recovered}),
+                    ),
+                )
+            return recovered
+
     def record_experiment(
         self,
         cycle_id: int,
@@ -198,7 +237,8 @@ class Store:
                 """
                 SELECT COUNT(*) AS total,
                        SUM(CASE WHEN accepted = 1 THEN 1 ELSE 0 END) AS accepted,
-                       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+                       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                       SUM(CASE WHEN status = 'interrupted' THEN 1 ELSE 0 END) AS interrupted
                 FROM cycles
                 """
             ).fetchone()
@@ -212,6 +252,7 @@ class Store:
             "cycles": int(cycles["total"] or 0),
             "accepted_cycles": int(cycles["accepted"] or 0),
             "failed_cycles": int(cycles["failed"] or 0),
+            "interrupted_cycles": int(cycles["interrupted"] or 0),
             "experiments": int(experiments["total"] or 0),
             "events": int(events["total"] or 0),
         }
