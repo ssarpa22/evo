@@ -39,7 +39,7 @@ El proyecto es independiente de Lazo Sur. Su objetivo es desarrollar una infraes
 | Registro de versiones | Conservar historial y permitir rollback |
 | Políticas | Limitar permisos, recursos y acciones |
 
-Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/ROADMAP.md](docs/ROADMAP.md).
+Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ROADMAP.md](docs/ROADMAP.md) y [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
 
 ## Hardware inicial
 
