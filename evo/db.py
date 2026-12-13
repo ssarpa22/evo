@@ -198,6 +198,37 @@ class Store:
                     """
                 )
                 connection.execute("PRAGMA user_version = 2")
+
+            if current_version < 3:
+                connection.execute(
+                    """
+                    CREATE TABLE experiment_plans (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        proposal_id TEXT NOT NULL REFERENCES proposals(proposal_id),
+                        proposal_fingerprint TEXT NOT NULL,
+                        review_id INTEGER NOT NULL REFERENCES proposal_reviews(id),
+                        decision_id INTEGER NOT NULL REFERENCES proposal_decisions(id),
+                        plan_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        UNIQUE (proposal_id, proposal_fingerprint, review_id, decision_id)
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TRIGGER experiment_plans_no_update
+                    BEFORE UPDATE ON experiment_plans
+                    BEGIN SELECT RAISE(ABORT, 'experiment plans are immutable'); END
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TRIGGER experiment_plans_no_delete
+                    BEFORE DELETE ON experiment_plans
+                    BEGIN SELECT RAISE(ABORT, 'experiment plans are immutable'); END
+                    """
+                )
+                connection.execute("PRAGMA user_version = 3")
         self.log_event("INFO", "store_initialized", "EVO storage is ready.")
 
     def log_event(
@@ -528,6 +559,94 @@ class Store:
                 (proposal_id,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def create_experiment_plan(
+        self, proposal_id: str, plan: dict[str, Any]
+    ) -> tuple[dict[str, Any], bool]:
+        """Persist a plan draft tied to the current accepted decision and review."""
+        encoded = json.dumps(
+            plan, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+        with self.connection() as connection:
+            proposal = connection.execute(
+                "SELECT fingerprint FROM proposals WHERE proposal_id = ?", (proposal_id,)
+            ).fetchone()
+            if proposal is None:
+                raise ValueError("proposal not found")
+            fingerprint = proposal["fingerprint"]
+            decision = connection.execute(
+                """
+                SELECT * FROM proposal_decisions
+                WHERE proposal_id = ? AND proposal_fingerprint = ?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (proposal_id, fingerprint),
+            ).fetchone()
+            if decision is None or decision["decision"] != "accept":
+                raise ValueError("the latest human decision must be accept")
+            review = connection.execute(
+                "SELECT id FROM proposal_reviews WHERE id = ? AND proposal_id = ? AND proposal_fingerprint = ?",
+                (decision["review_id"], proposal_id, fingerprint),
+            ).fetchone()
+            if review is None:
+                raise ValueError("accepted decision has no matching review")
+            if plan.get("proposal_fingerprint") != fingerprint:
+                raise ValueError("plan does not match the current proposal fingerprint")
+            if plan.get("review_id") != review["id"] or plan.get("decision_id") != decision["id"]:
+                raise ValueError("plan references a stale review or decision")
+            created_at = utc_now()
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO experiment_plans
+                    (proposal_id, proposal_fingerprint, review_id, decision_id, plan_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (proposal_id, fingerprint, review["id"], decision["id"], encoded, created_at),
+            )
+            created = cursor.rowcount == 1
+            row = connection.execute(
+                """
+                SELECT * FROM experiment_plans
+                WHERE proposal_id = ? AND proposal_fingerprint = ?
+                  AND review_id = ? AND decision_id = ?
+                """,
+                (proposal_id, fingerprint, review["id"], decision["id"]),
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("experiment plan persistence failed")
+            record = dict(row)
+            record["plan"] = json.loads(record.pop("plan_json"))
+            if created:
+                connection.execute(
+                    """
+                    INSERT INTO events
+                        (occurred_at, level, event_type, message, details_json)
+                    VALUES (?, 'INFO', 'experiment_plan_created', ?, ?)
+                    """,
+                    (
+                        created_at,
+                        f"Created experiment plan draft for proposal {proposal_id}",
+                        json.dumps(
+                            {"proposal_id": proposal_id, "plan_id": record["id"],
+                             "review_id": review["id"], "decision_id": decision["id"]},
+                            ensure_ascii=False,
+                        ),
+                    ),
+                )
+            return record, created
+
+    def experiment_plans(self, proposal_id: str) -> list[dict[str, Any]]:
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM experiment_plans WHERE proposal_id = ? ORDER BY id DESC",
+                (proposal_id,),
+            ).fetchall()
+        records = []
+        for row in rows:
+            record = dict(row)
+            record["plan"] = json.loads(record.pop("plan_json"))
+            records.append(record)
+        return records
 
     def record_experiment(
         self,
