@@ -134,7 +134,7 @@ def parse_proposal_json(raw: str | bytes) -> Proposal:
         if len(raw) > MAX_PROPOSAL_BYTES:
             raise ValueError("proposal exceeds the 64 KiB size limit")
         try:
-            raw = raw.decode("utf-8")
+            raw = raw.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
             raise ValueError("proposal must be valid UTF-8") from exc
     elif not isinstance(raw, str):
