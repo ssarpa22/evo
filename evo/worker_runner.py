@@ -26,7 +26,7 @@ class WorkerError(RuntimeError):
 
 def _worker_environment() -> dict[str, str]:
     """Build a minimal environment; do not forward arbitrary parent secrets."""
-    allowed = ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL")
+    allowed = ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH")
     environment = {key: os.environ[key] for key in allowed if key in os.environ}
     environment["PYTHONNOUSERSITE"] = "1"
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
