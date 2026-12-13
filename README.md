@@ -35,7 +35,11 @@
 | Evaluación de evidencia pareada | Implementado; resumen descriptivo, sin inferencia estadística |
 | Memoria de evidencia append-only | Implementado; SQLite y cadena SHA-256 verificable, no inviolable |
 | Orquestación con aprobación humana | Implementado; máquina de estados explícita, sin scheduler ni ejecución automática |
-| Chequeo de release 1.0.0 | Implementado; API de solo lectura, no certificación de seguridad |
+| Chequeo de release 1.1.0 | Implementado; API de solo lectura, no certificación de seguridad |
+| Workflow persistente que enlaza propuesta, revisión, aceptación y plan | Implementado en 1.1; SQLite |
+| Historial de transiciones append-only con cadena SHA-256 | Implementado en 1.1; verificable, no inviolable |
+| Exportar/importar workflows | Implementado en 1.1; requiere los registros fuente locales |
+| Verificar existencia/calidad de referencias de evidencia externas | Pendiente; hoy se almacenan como identificadores opacos |
 | Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
@@ -109,6 +113,31 @@ Crear y consultar un borrador de experimento (solo después de la decisión huma
 El plan no inventa métricas, umbrales ni límites de recursos: deja esos campos pendientes, exige revisión humana y marca `execution_authorized: false`. No crea worktrees ni ejecuta comandos.
 
 
+
+## Workflows persistentes (EVO 1.1)
+
+Después de recibir, revisar, aceptar humanamente una propuesta y crear su plan:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo workflow start ID_DE_PROPUESTA
+.\\.venv\\Scripts\\python.exe -m evo workflow list
+.\\.venv\\Scripts\\python.exe -m evo workflow show ID_DE_WORKFLOW
+```
+
+El workflow se crea en estado `planned` porque ya referencia una decisión humana aceptada y un plan no ejecutable. Para aprobar explícitamente:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo workflow transition ID_DE_WORKFLOW approved --actor "tu usuario" --rationale "Revisé el plan y sus límites." --human-approval
+```
+
+Para completar, exige una referencia a evidencia:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo workflow transition ID_DE_WORKFLOW completed --actor "tu usuario" --rationale "Revisé los resultados." --evidence-ref "evidence-record:IDENTIFICADOR"
+.\\.venv\\Scripts\\python.exe -m evo workflow verify ID_DE_WORKFLOW
+```
+
+Las transiciones se guardan atómicamente con su evento hash-chained. Al reiniciar, `workflow show` recupera el último estado confirmado. Las referencias de evidencia todavía son opacas: no se comprueba que el registro exista ni su calidad. Exportar/importar conserva el workflow, pero el destino debe tener los mismos registros fuente (propuesta, revisión, decisión y plan). Ver [EVO 1.1](docs/releases/EVO-1.1.md).
 
 ## Recuperar ciclos interrumpidos
 
