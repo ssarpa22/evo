@@ -202,39 +202,31 @@ class MeasurementRegistry:
             )
         return {"fingerprint": manifest.fingerprint, "created": True, "role": manifest.role}
 
-    def claim_holdout(self, dataset_fingerprint: str, experiment_id: str,
-                      protocol_fingerprint: str) -> dict[str, object]:
+    def claim_holdout(self, manifest_fingerprint: str, experiment_id: str) -> dict[str, object]:
         """Authorize one evaluation attempt; repeated or exploratory use is rejected."""
-        _text(dataset_fingerprint, "dataset_fingerprint", 64)
+        _text(manifest_fingerprint, "manifest_fingerprint", 64)
         _text(experiment_id, "experiment_id", 128)
-        _text(protocol_fingerprint, "protocol_fingerprint", 64)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             manifest = db.execute(
-                "SELECT role FROM measurement_manifests WHERE fingerprint=?",
-                (dataset_fingerprint,),
+                "SELECT role, payload FROM measurement_manifests WHERE fingerprint=?",
+                (manifest_fingerprint,),
             ).fetchone()
             if manifest is None:
                 raise ValueError("unknown dataset fingerprint")
             if manifest["role"] != "holdout":
                 raise ValueError("exploratory datasets cannot be used as holdout evidence")
-            protocol = db.execute(
-                "SELECT role FROM measurement_manifests WHERE fingerprint=?",
-                (protocol_fingerprint,),
-            ).fetchone()
-            if protocol is None or protocol["role"] != "holdout":
-                raise ValueError("protocol fingerprint must identify a registered holdout manifest")
-            if dataset_fingerprint != protocol_fingerprint:
-                raise ValueError("dataset and protocol fingerprints must match")
+            payload = json.loads(manifest["payload"])
+            dataset_fingerprint = payload["dataset_fingerprint"]
             try:
                 db.execute(
                     "INSERT INTO holdout_claims(dataset_fingerprint, experiment_id, protocol_fingerprint) VALUES(?,?,?)",
-                    (dataset_fingerprint, experiment_id, protocol_fingerprint),
+                    (dataset_fingerprint, experiment_id, manifest_fingerprint),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ValueError("holdout dataset or experiment has already been claimed") from exc
         return {"dataset_fingerprint": dataset_fingerprint, "experiment_id": experiment_id,
-                "protocol_fingerprint": protocol_fingerprint, "authorized": True}
+                "protocol_fingerprint": manifest_fingerprint, "authorized": True}
 
     def list_manifests(self, role: Role | None = None) -> list[dict[str, object]]:
         if role is not None and role not in ("exploratory", "holdout"):
