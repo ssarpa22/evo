@@ -132,6 +132,9 @@ def _print_status(store: Store) -> int:
     print(f"Interrupted cycles: {stats['interrupted_cycles']}")
     print(f"Experiments: {stats['experiments']}")
     print(f"Proposals received: {stats['proposals']}")
+    print(f"Proposal reviews: {stats['proposal_reviews']}")
+    print(f"Human decisions: {stats['proposal_decisions']}")
+    print(f"Experiment plan drafts: {stats['experiment_plans']}")
     print(f"Events: {stats['events']}")
     print(f"Active retry policy: {policy or 'default (not optimized yet)'}")
     return 0
