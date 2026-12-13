@@ -1,54 +1,50 @@
 # Implementación del núcleo EVO v0.1
 
-**Rama base:** `feat/evo-core-v0.1`  
-**Estado base:** ejecutado localmente en Windows 10 22H2 con Python 3.12.10. La suite base tuvo 6 tests aprobados.  
-**Prueba siguiente:** [ChatGPT Assisted Trial](CHATGPT-ASSISTED-TRIAL.md), en una rama separada.
+**Base de implementación:** rama `feat/evo-core-v0.1`.  
+**Validación local reportada:** Windows 10 22H2, Python 3.12.10; seis tests base aprobados y dos ciclos del benchmark ejecutados.  
+**Estado de la prueba ampliada:** ver [ChatGPT Assisted Trial](CHATGPT-ASSISTED-TRIAL.md); el PR #2 permanece abierto en borrador y no debe tratarse como integrado.
 
-## Qué hace esta versión
+## Funcionalidad implementada
 
-El núcleo se implementó con la biblioteca estándar de Python:
+El núcleo usa la biblioteca estándar de Python:
 
-- CLI con `init`, `doctor`, `cycle`, `status` e `history`.
-- Persistencia en SQLite de ciclos, experimentos, eventos y parámetros activos.
-- Benchmark sintético determinista de una política de reintentos.
+- CLI: `init`, `doctor`, `cycle`, `status`, `history`.
+- SQLite: tablas para ciclos, experimentos, eventos y settings.
+- Benchmark determinista de política de reintentos con escenarios sintéticos fijos.
 - Búsqueda acotada de 72 candidatos.
-- Aceptación solo cuando la puntuación de un candidato supera la política activa.
-- Registro de cada experimento y de la decisión.
-- Verificación opcional de un servidor Ollama local mediante `GET /api/tags`.
-- Pruebas unitarias con `unittest`, sin dependencias externas.
-- Workflow de CI para ejecutar los tests en Windows y Python 3.12.
+- Persistencia de la política cuando su puntuación supera la línea base.
+- Registro de métricas y decisión.
+- Diagnóstico opcional de Ollama mediante `GET /api/tags`.
+- Tests `unittest` y workflow de GitHub Actions para Windows/Python 3.12.
 
-## Validación local de la versión base
+## Lo que no está implementado
 
-El usuario ejecutó en su notebook:
+- No existe generación de hipótesis dentro de EVO.
+- No existe conexión a `/api/chat` ni inferencia local.
+- No existe monitor de CPU, RAM o temperatura.
+- No existe sandbox para editar o ejecutar código candidato.
+- No existe comparación de worktrees, integración automática ni rollback.
+- No existe scheduler de ciclos autónomos.
 
-- Inicialización de EVO y creación de SQLite.
-- Diagnóstico del entorno.
-- Suite base: **6 tests aprobados**.
-- Dos ciclos: el primero aceptó una política mejor en el benchmark sintético; el segundo informó `NO CHANGE`.
-- Consulta de estado e historial.
+El health check de Ollama no debe confundirse con un adaptador de generación.
 
-El diagnóstico indicó que el comando Ollama no estaba disponible en PATH y que el servidor local no respondía. La integración de generación todavía no existe.
+## Resultado local del prototipo
 
-## Qué demuestra y qué no demuestra
+El usuario informó que inicializó la base, ejecutó el diagnóstico y completó seis tests. En dos ciclos, el primero aceptó una política mejor bajo el benchmark sintético y el segundo devolvió `NO CHANGE`.
 
-El experimento de reintentos valida una configuración inicial, escenarios sintéticos fijos, parámetros candidatos, una función de puntuación, una decisión y memoria persistente.
+La primera mejora es relativa a la función matemática y al conjunto de escenarios fijos. No demuestra que la política sea óptima para tráfico real, ni que EVO haya mejorado su inteligencia.
 
-**No demuestra que un LLM se haya vuelto más inteligente.** Tampoco demuestra que la política elegida sea adecuada para producción. Solo prueba que EVO puede encontrar y conservar una configuración mejor bajo el objetivo matemático y los escenarios definidos.
+## Límites y riesgos conocidos
 
-## Seguridad y límites
+1. La validación endurecida de `RetryPolicy` está en la rama de prueba asistida, no en la base v0.1.
+2. Los objetos `Scenario` no tienen todavía validación estricta de tipos y finitud. En particular, `NaN` puede evadir comparaciones de rango; conviene corregirlo con tests.
+3. La base de datos registra estados de ciclo, pero aún no tiene recuperación específica de ciclos que queden en estado `running` tras un cierre abrupto.
+4. El motor registra un resultado de benchmark, no un diff de código ni un artefacto de ejecución aislada.
+5. El diagnóstico de Ollama acepta una URL base como argumento; el valor predeterminado apunta a loopback. No debe cambiarse a un host remoto sin una decisión explícita de seguridad.
 
-- El motor no genera ni ejecuta código.
-- Solo puede cambiar un parámetro JSON validado en SQLite.
-- El espacio de búsqueda tiene límites explícitos.
-- La comparación es determinista y reproducible.
-- El endpoint Ollama consultado es `127.0.0.1`; no se expone el servicio a la red.
-- El núcleo funciona aunque Ollama no esté instalado o encendido.
-- Las propuestas externas no deben ejecutarse ni aceptarse sin validación independiente.
+## Comandos de reproducción
 
-## Prueba manual en Windows
-
-Desde la carpeta del repositorio:
+Desde la raíz del repositorio en PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe -m evo init
@@ -59,12 +55,8 @@ Desde la carpeta del repositorio:
 .\.venv\Scripts\python.exe -m evo history
 ```
 
-La primera ejecución del benchmark debe encontrar una política mejor que la inicial. En la siguiente ejecución, si no existe una candidata superior, EVO debe informar `NO CHANGE` y mantener la política activa. No cambiar también es una decisión correcta cuando ninguna alternativa demuestra una mejora.
+La base de datos se almacena en el directorio de datos del usuario, no en el repositorio. No borrar esa carpeta para repetir una prueba sin antes respaldarla: el estado persistido afecta a la línea base del siguiente ciclo.
 
-## Siguiente trabajo
+## Siguiente paso recomendado
 
-1. Validar la primera propuesta asistida por ChatGPT y su suite ampliada.
-2. Añadir un contrato de propuesta JSON y un generador mock.
-3. Incorporar un adaptador de generación local desacoplado.
-4. Crear un laboratorio aislado para cambios de código, con tests y rollback.
-5. Recién después, ampliar permisos de experimentación bajo aprobación humana.
+Antes de conectar un LLM, completar el validador de escenarios y las pruebas de recuperación SQLite. Después definir un contrato JSON versionado y un generador mock. Esto permite probar el ciclo de propuestas sin depender de la disponibilidad, latencia o formato de salida de un modelo.
