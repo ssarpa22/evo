@@ -62,6 +62,13 @@ class ProposalEvaluationTests(unittest.TestCase):
         self.assertFalse(result["experiment_candidate"])
         self.assertTrue(any("security review" in warning for warning in result["warnings"]))
 
+    def test_weak_risk_handling_produces_actionable_warning(self):
+        item = proposal()
+        item["risks"] = ["There may be issues."]
+        result = evaluate_proposal(item)
+        self.assertEqual(result["dimensions"]["risk_handling"]["score"], 1)
+        self.assertTrue(any("Risk handling is weak" in warning for warning in result["warnings"]))
+
     def test_output_explains_limits_and_dimension_weights(self):
         result = evaluate_proposal(proposal())
         self.assertEqual(sum(result["weights"].values()), 100)
