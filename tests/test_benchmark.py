@@ -114,9 +114,16 @@ class BenchmarkTests(unittest.TestCase):
         )
         self.assertGreater(result.validation_improvement, 0.0)
 
-    def test_holdout_scenarios_do_not_change_candidate_ranking(self):
-        from evo.benchmark import DEFAULT_VALIDATION_SCENARIOS
+    def test_optimization_and_validation_scenarios_must_not_overlap(self):
+        shared = Scenario("shared", 0.3, 1.0)
+        with self.assertRaises(ValueError):
+            optimize_policy(
+                DEFAULT_POLICY,
+                scenarios=(shared,),
+                validation_scenarios=(shared,),
+            )
 
+    def test_holdout_scenarios_do_not_change_candidate_ranking(self):
         first = optimize_policy(DEFAULT_POLICY)
         second = optimize_policy(
             DEFAULT_POLICY,
