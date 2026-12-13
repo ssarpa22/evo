@@ -133,8 +133,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             state = "IMPROVED" if result["accepted"] else "NO CHANGE"
             print(
                 f"Cycle #{result['cycle_id']}: {state} | "
-                f"score {result['baseline_metrics']['score']:.4f} -> "
+                f"train {result['baseline_metrics']['score']:.4f} -> "
                 f"{result['candidate_metrics']['score']:.4f} | "
+                f"holdout {result['validation_baseline_metrics']['score']:.4f} -> "
+                f"{result['validation_candidate_metrics']['score']:.4f} | "
                 f"{result['evaluated_candidates']} candidates"
             )
             print(f"  {result['summary']}")

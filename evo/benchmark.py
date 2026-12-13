@@ -94,11 +94,22 @@ class OptimizationResult:
     baseline_metrics: PolicyMetrics
     candidate: RetryPolicy
     candidate_metrics: PolicyMetrics
+    baseline_validation_metrics: PolicyMetrics
+    candidate_validation_metrics: PolicyMetrics
     evaluated_candidates: int
 
     @property
     def improvement(self) -> float:
+        """Improvement on optimization scenarios (used to rank candidates)."""
         return self.candidate_metrics.score - self.baseline_metrics.score
+
+    @property
+    def validation_improvement(self) -> float:
+        """Improvement on held-out scenarios (used for acceptance)."""
+        return (
+            self.candidate_validation_metrics.score
+            - self.baseline_validation_metrics.score
+        )
 
 
 DEFAULT_SCENARIOS: tuple[Scenario, ...] = (
@@ -106,6 +117,16 @@ DEFAULT_SCENARIOS: tuple[Scenario, ...] = (
     Scenario("occasional_failure", 0.15, 1.0),
     Scenario("unstable", 0.35, 1.0),
     Scenario("high_failure", 0.65, 1.0),
+)
+
+# Separate holdout scenarios are never used to rank candidate policies.
+# They provide a second, independent check before the engine accepts a change.
+DEFAULT_VALIDATION_SCENARIOS: tuple[Scenario, ...] = (
+    Scenario("validation_low_failure", 0.02, 1.0),
+    Scenario("validation_moderate_failure", 0.10, 1.0),
+    Scenario("validation_elevated_failure", 0.25, 1.0),
+    Scenario("validation_high_failure", 0.50, 1.0),
+    Scenario("validation_extreme_failure", 0.80, 0.5),
 )
 
 DEFAULT_POLICY = RetryPolicy()
@@ -190,9 +211,23 @@ def candidate_policies() -> list[RetryPolicy]:
 def optimize_policy(
     baseline: RetryPolicy,
     scenarios: Iterable[Scenario] = DEFAULT_SCENARIOS,
+    validation_scenarios: Iterable[Scenario] = DEFAULT_VALIDATION_SCENARIOS,
 ) -> OptimizationResult:
+    """Rank candidates on optimization scenarios and report held-out results.
+
+    Validation scenarios do not participate in candidate selection. Callers
+    should keep the two scenario sets distinct and version them with results.
+    """
     scenario_list = tuple(scenarios)
+    validation_list = tuple(validation_scenarios)
     baseline_metrics = evaluate_policy(baseline, scenario_list)
+    baseline_validation_metrics = evaluate_policy(baseline, validation_list)
+    if any(
+        training_scenario == validation_scenario
+        for training_scenario in scenario_list
+        for validation_scenario in validation_list
+    ):
+        raise ValueError("optimization and validation scenarios must not overlap")
     candidates = candidate_policies()
     evaluated = [
         (policy, evaluate_policy(policy, scenario_list))
@@ -210,10 +245,14 @@ def optimize_policy(
         ),
     )
 
+    candidate_validation_metrics = evaluate_policy(candidate, validation_list)
+
     return OptimizationResult(
         baseline=baseline,
         baseline_metrics=baseline_metrics,
         candidate=candidate,
         candidate_metrics=candidate_metrics,
+        baseline_validation_metrics=baseline_validation_metrics,
+        candidate_validation_metrics=candidate_validation_metrics,
         evaluated_candidates=len(evaluated),
     )

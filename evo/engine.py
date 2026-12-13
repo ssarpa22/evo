@@ -33,7 +33,9 @@ def run_optimization_cycle(store: Store) -> dict[str, Any]:
         result = optimize_policy(baseline)
         baseline_score = result.baseline_metrics.score
         candidate_score = result.candidate_metrics.score
-        accepted = result.improvement > MINIMUM_IMPROVEMENT
+        # Candidate ranking uses optimization scenarios, but acceptance is
+        # based only on the independent holdout set.
+        accepted = result.validation_improvement > MINIMUM_IMPROVEMENT
 
         if accepted:
             store.set_setting(ACTIVE_POLICY_KEY, result.candidate.to_dict())
@@ -41,9 +43,12 @@ def run_optimization_cycle(store: Store) -> dict[str, Any]:
         metrics = {
             "baseline": result.baseline_metrics.to_dict(),
             "candidate": result.candidate_metrics.to_dict(),
-            "improvement": round(result.improvement, 6),
+            "optimization_improvement": round(result.improvement, 6),
+            "validation_baseline": result.baseline_validation_metrics.to_dict(),
+            "validation_candidate": result.candidate_validation_metrics.to_dict(),
+            "validation_improvement": round(result.validation_improvement, 6),
             "evaluated_candidates": result.evaluated_candidates,
-            "benchmark": "synthetic_retry_workload_v1",
+            "benchmark": "synthetic_retry_workload_v2_holdout",
         }
         store.record_experiment(
             cycle_id,
@@ -55,9 +60,15 @@ def run_optimization_cycle(store: Store) -> dict[str, Any]:
         )
 
         summary = (
-            f"Policy improved by {result.improvement:.6f} points."
+            (
+                "Candidate improved the held-out score by "
+                f"{result.validation_improvement:.6f} points."
+            )
             if accepted
-            else "No candidate exceeded the active policy; no change was made."
+            else (
+                "No candidate improved the held-out score enough; "
+                "no change was made."
+            )
         )
         store.finish_cycle(
             cycle_id,
@@ -74,7 +85,8 @@ def run_optimization_cycle(store: Store) -> dict[str, Any]:
             {
                 "cycle_id": cycle_id,
                 "accepted": accepted,
-                "improvement": round(result.improvement, 6),
+                "optimization_improvement": round(result.improvement, 6),
+                "validation_improvement": round(result.validation_improvement, 6),
                 "evaluated_candidates": result.evaluated_candidates,
             },
         )
@@ -86,7 +98,10 @@ def run_optimization_cycle(store: Store) -> dict[str, Any]:
             "candidate": result.candidate.to_dict(),
             "baseline_metrics": result.baseline_metrics.to_dict(),
             "candidate_metrics": result.candidate_metrics.to_dict(),
+            "validation_baseline_metrics": result.baseline_validation_metrics.to_dict(),
+            "validation_candidate_metrics": result.candidate_validation_metrics.to_dict(),
             "improvement": round(result.improvement, 6),
+            "validation_improvement": round(result.validation_improvement, 6),
             "evaluated_candidates": result.evaluated_candidates,
             "summary": summary,
         }

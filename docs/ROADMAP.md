@@ -19,10 +19,22 @@
 - [x] Búsqueda acotada de 72 candidatos.
 - [x] Ejecución local reportada: un candidato aceptado y un segundo ciclo sin cambios.
 - [x] Seis tests base aprobados localmente en la rama inicial.
+- [x] Validación estricta de políticas y escenarios: tipos, booleanos, NaN, infinitos y rangos.
+- [x] Pesos normalizados para evitar overflow en la agregación.
 
-**Pendiente de robustez:** validar entradas de escenarios, fallos de almacenamiento, ciclos interrumpidos y límites de datos persistidos.
+**Robustez:** validación estricta de políticas y escenarios implementada; CI Windows/Python 3.12 aprobó los cambios de validación. La prueba local ampliada del usuario sigue pendiente. Quedan fallos de almacenamiento, ciclos interrumpidos y límites de datos persistidos.
 
 **Aceptación:** núcleo v0.1 funcional en el equipo del usuario; no equivale a un sistema autónomo de mejora de código.
+
+## Fase 1.5 — Generalización de la evaluación
+
+- [x] Separar escenarios de optimización y validación.
+- [x] Elegir candidatos solo con métricas de optimización.
+- [x] Aceptar cambios solo si mejoran el conjunto de validación.
+- [x] Registrar métricas de ambos conjuntos en cada experimento.
+- [ ] Validar el nuevo flujo en la notebook del usuario.
+
+**Límite:** los dos conjuntos siguen siendo sintéticos y pequeños. La separación reduce el sobreajuste directo, pero no acredita rendimiento real ni generalización a tráfico externo.
 
 ## Fase 2 — Propuestas estructuradas
 

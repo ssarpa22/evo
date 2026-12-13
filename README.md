@@ -77,11 +77,12 @@ Si el entorno virtual ya existe, no hace falta recrearlo. No es necesario activa
 
 Los datos se guardan en `%LOCALAPPDATA%\EVO` en Windows, fuera del repositorio.
 
-## Qué demuestra el benchmark actual
+## Evaluación del benchmark
 
-El benchmark optimiza una política de reintentos sobre escenarios **sintéticos y deterministas**. La primera ejecución local reportada aceptó una configuración con mejor puntuación matemática y la segunda no encontró una alternativa superior.
+El optimizador selecciona candidatos usando un conjunto de escenarios sintéticos de optimización y luego calcula sus métricas sobre un conjunto separado de validación. Los escenarios de validación no intervienen en la clasificación de candidatos; el motor solo acepta si la puntuación de validación mejora más que el umbral configurado.
 
-Esto valida una parte acotada del ciclo de búsqueda, evaluación, persistencia y rechazo. No mide rendimiento de producción, calidad de un agente ni inteligencia de un LLM.
+Esta separación reduce el riesgo de sobreajuste directo al conjunto usado para buscar, pero **no convierte el benchmark en una prueba de producción**: ambos conjuntos siguen siendo sintéticos, pequeños y definidos manualmente. Los resultados deben interpretarse como evidencia dentro de ese modelo, no como rendimiento real.
+
 
 ## Criterio de éxito del MVP
 
