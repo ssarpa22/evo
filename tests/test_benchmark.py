@@ -100,6 +100,36 @@ class BenchmarkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaluate_policy(object())  # type: ignore[arg-type]
 
+    def test_optimizer_reports_independent_holdout_metrics(self):
+        from evo.benchmark import DEFAULT_VALIDATION_SCENARIOS
+
+        result = optimize_policy(DEFAULT_POLICY)
+        self.assertEqual(
+            result.baseline_validation_metrics,
+            evaluate_policy(DEFAULT_POLICY, DEFAULT_VALIDATION_SCENARIOS),
+        )
+        self.assertEqual(
+            result.candidate_validation_metrics,
+            evaluate_policy(result.candidate, DEFAULT_VALIDATION_SCENARIOS),
+        )
+        self.assertGreater(result.validation_improvement, 0.0)
+
+    def test_holdout_scenarios_do_not_change_candidate_ranking(self):
+        from evo.benchmark import DEFAULT_VALIDATION_SCENARIOS
+
+        first = optimize_policy(DEFAULT_POLICY)
+        second = optimize_policy(
+            DEFAULT_POLICY,
+            validation_scenarios=(
+                Scenario("alternate_holdout", 0.99, 1.0),
+            ),
+        )
+        self.assertEqual(first.candidate, second.candidate)
+        self.assertEqual(
+            first.candidate_metrics,
+            second.candidate_metrics,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
