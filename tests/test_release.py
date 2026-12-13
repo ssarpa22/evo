@@ -11,7 +11,7 @@ class ReleaseReadinessTests(unittest.TestCase):
         self.assertTrue(result["ready"], result["checks"])
         self.assertEqual(result["release_version"], "1.3.0")
         self.assertEqual(result["checks_passed"], result["checks_total"])
-        self.assertGreaterEqual(result["checks_total"], 8
+        self.assertGreaterEqual(result["checks_total"], 8)
 
     def test_release_check_uses_bounded_worker_not_parent_benchmark(self):
         worker_output = '{"ok":true,"result":{"status":"completed","operation":"retry_policy_benchmark"}}'
