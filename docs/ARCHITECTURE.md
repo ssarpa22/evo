@@ -1,6 +1,6 @@
 # Arquitectura de EVO
 
-**Estado:** núcleo determinista implementado; recepción de propuestas y garantías adicionales en rama de desarrollo 0.2.  
+**Estado:** núcleo determinista y recepción de propuestas integrados en main; triage heurístico de propuestas en rama de desarrollo.  
 **Equipo inicial:** Intel i7-7500U, 2 núcleos/4 hilos, 15,92 GB RAM, Intel HD 620, Windows 10 22H2.
 
 ## 1. Propósito
@@ -17,11 +17,11 @@ Fuentes intercambiables de ideas: una persona, ChatGPT manual, un modelo local o
 
 El contrato JSON v1 impone campos exactos, tipos, longitudes y límites de tamaño. Se rechazan claves duplicadas y constantes JSON no estándar. La propuesta se normaliza y recibe una huella SHA-256.
 
-La validación estructural no demuestra que una idea sea cierta, útil o segura. Esa decisión pertenece a una capa posterior.
+La validación estructural no demuestra que una idea sea cierta, útil o segura. La rúbrica `evo/evaluation.py` añade un triage léxico versionado y de solo lectura; informa puntuación, dimensiones y advertencias, pero no verifica semántica ni altera el estado de la propuesta. Una marca `experiment_candidate` solo prioriza revisión humana.
 
 ### 2.3 Memoria y persistencia
 
-SQLite almacena ciclos, experimentos, eventos, settings y, en la rama 0.2, propuestas. Las propuestas equivalentes se deduplican por huella. Cada recepción genera un evento de auditoría.
+SQLite almacena ciclos, experimentos, eventos, settings y propuestas. Las propuestas equivalentes se deduplican por huella. Cada recepción genera un evento de auditoría. Las puntuaciones del triage todavía no se persisten.
 
 El historial debe permitir reconstruir qué se propuso, qué se midió y por qué se decidió aceptar o rechazar. Backup y migraciones complejas siguen pendientes.
 
@@ -94,7 +94,7 @@ Integración controlada + rollback
 
 Ciclos: `running`, `completed`, `failed`, `interrupted`.
 
-Propuestas: `received` significa validada estructuralmente y almacenada. Estados de revisión y experimentación son futuros; todavía no hay transiciones automáticas.
+Propuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística es de solo lectura; no cambia estados. Estados de revisión y experimentación son futuros; todavía no hay transiciones automáticas.
 
 ## 6. Seguridad
 

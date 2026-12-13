@@ -59,6 +59,32 @@ class ProposalCliTests(unittest.TestCase):
                 Store(home / "evo.sqlite3").status()["proposals"], 1
             )
 
+
+    def test_proposal_evaluate_is_read_only(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            home = Path(temp_dir) / "home"
+            source = Path(temp_dir) / "proposal.json"
+            source.write_text(json.dumps(valid_payload()), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--home", str(home), "init"]), 0)
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "add", "--file", str(source)]),
+                    0,
+                )
+            proposal_id = Store(home / "evo.sqlite3").recent_proposals(1)[0]["proposal_id"]
+            before = Store(home / "evo.sqlite3").status()
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(
+                    main(["--home", str(home), "proposal", "evaluate", proposal_id]),
+                    0,
+                )
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["proposal_id"], proposal_id)
+            self.assertTrue(report["human_review_required"])
+            self.assertIn("rubric_version", report)
+            self.assertEqual(Store(home / "evo.sqlite3").status(), before)
+
     def test_duplicate_proposal_is_reported_without_extra_record(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             home = Path(temp_dir) / "home"

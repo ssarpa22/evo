@@ -31,7 +31,7 @@
 - [x] CI Windows/Linux y Python 3.12/3.13 aprobada: 41 tests en cada entorno.
 - [ ] Prueba local completa aprobada.
 
-## Fase 2 — Contrato y memoria de propuestas (esta rama)
+## Fase 2 — Contrato y memoria de propuestas (integrado en main)
 
 - [x] Definir contrato JSON v1 con campos exactos.
 - [x] Limitar entrada a 64 KiB y longitudes de campos.
@@ -40,21 +40,23 @@
 - [x] Persistir propuestas de forma idempotente.
 - [x] Añadir CLI `proposal add/list/show`.
 - [x] Registrar recepción en eventos.
-- [ ] Validar localmente la nueva interfaz.
-- [ ] Publicar resultado de CI.
+- [x] Validar localmente la nueva interfaz: 41 tests aprobados por el usuario.
+- [x] Publicar resultado de CI: cuatro entornos aprobados.
 
 **Aceptación:** una propuesta externa se recibe y conserva como dato inerte, con trazabilidad y sin ejecución.
 
 ## Fase 3 — Evaluación de propuestas
 
-- [ ] Implementar rúbrica determinista de completitud, alcance, riesgo y testabilidad.
-- [ ] Separar validez estructural de mérito técnico.
-- [ ] Registrar puntuaciones, razones y versión de rúbrica.
+- [x] Implementar rúbrica determinista de triage con versión y pesos explícitos.
+- [x] Separar validación estructural de evaluación heurística.
+- [x] Explicar dimensiones, advertencias y limitaciones en cada resultado.
+- [x] Exponer `proposal evaluate ID` como comando de solo lectura.
+- [x] Bloquear la marca de candidato experimental ante señales léxicas de ejecución.
+- [ ] Persistir puntuaciones, razones y versión de rúbrica.
 - [ ] Permitir estados explícitos: received, reviewed, rejected, experiment-ready.
-- [ ] Rechazar criterios de éxito vagos o imposibles de medir.
-- [ ] Generar un plan de experimento sin ejecutar código.
+- [ ] Diseñar un plan de experimento sin ejecutar código.
 
-**Aceptación:** propuestas ordenadas por calidad de evidencia, no por persuasión del generador.
+**Límite:** la rúbrica actual es léxica; no verifica semántica, hechos, causalidad ni seguridad. `experiment_candidate` solo indica prioridad para revisión humana.
 
 ## Fase 4 — Generación y mejora del proceso
 

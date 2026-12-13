@@ -14,6 +14,7 @@ from typing import Sequence
 from . import __version__
 from .db import Store
 from .engine import ACTIVE_POLICY_KEY, run_optimization_cycle
+from .evaluation import evaluate_proposal
 from .ollama import get_ollama_status
 from .proposals import MAX_PROPOSAL_BYTES, parse_proposal_json
 
@@ -60,6 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     list_parser.add_argument("--limit", type=int, default=10, help="Number of proposals (1-100).")
     show_parser = proposal_commands.add_parser("show", help="Show one proposal by ID.")
     show_parser.add_argument("proposal_id", help="Proposal UUID.")
+    evaluate_parser = proposal_commands.add_parser(
+        "evaluate", help="Run the read-only deterministic review rubric for one proposal."
+    )
+    evaluate_parser.add_argument("proposal_id", help="Proposal UUID.")
 
     commands.add_parser(
         "recover",
@@ -155,6 +160,17 @@ def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
                 f"{row['proposal_id']} | {row['status'].upper()} | "
                 f"{row['scope']} | {row['title']} | {row['created_at']}"
             )
+        return 0
+
+    if args.proposal_command == "evaluate":
+        record = store.get_proposal(args.proposal_id)
+        if record is None:
+            print("Proposal not found.", file=sys.stderr)
+            return 1
+        result = evaluate_proposal(record["payload"])
+        result["proposal_id"] = record["proposal_id"]
+        result["title"] = record["title"]
+        print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
     if args.proposal_command == "show":
