@@ -1,6 +1,6 @@
 # Arquitectura de EVO
 
-**Estado:** núcleo determinista y recepción de propuestas integrados en main; triage heurístico de propuestas en rama de desarrollo.  
+**Estado:** núcleo determinista, recepción y triage integrados en main; persistencia de revisiones y decisiones humanas en rama EVO 0.4.  
 **Equipo inicial:** Intel i7-7500U, 2 núcleos/4 hilos, 15,92 GB RAM, Intel HD 620, Windows 10 22H2.
 
 ## 1. Propósito
@@ -21,9 +21,9 @@ La validación estructural no demuestra que una idea sea cierta, útil o segura.
 
 ### 2.3 Memoria y persistencia
 
-SQLite almacena ciclos, experimentos, eventos, settings y propuestas. Las propuestas equivalentes se deduplican por huella. Cada recepción genera un evento de auditoría. Las puntuaciones del triage todavía no se persisten.
+SQLite almacena ciclos, experimentos, eventos, settings, propuestas, snapshots de evaluación y decisiones humanas. La migración v1→v2 agrega `proposal_reviews` y `proposal_decisions` sin reemplazar los datos existentes. Una evaluación se identifica por propuesta, huella de contenido y versión de rúbrica; repetirla con la misma identidad es idempotente. Las decisiones son append-only, requieren una revisión previa y quedan vinculadas al snapshot usado.
 
-El historial debe permitir reconstruir qué se propuso, qué se midió y por qué se decidió aceptar o rechazar. Backup y migraciones complejas siguen pendientes.
+Triggers SQLite rechazan UPDATE y DELETE sobre revisiones y decisiones. Cada nueva revisión y decisión genera un evento en la misma transacción. Esto protege frente a operaciones normales de la aplicación, no frente a manipulación directa del archivo SQLite. Backup y restauración siguen pendientes.
 
 ### 2.4 Orquestador
 
@@ -94,7 +94,7 @@ Integración controlada + rollback
 
 Ciclos: `running`, `completed`, `failed`, `interrupted`.
 
-Propuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística es de solo lectura; no cambia estados. Estados de revisión y experimentación son futuros; todavía no hay transiciones automáticas.
+Propuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística puede consultarse sin persistir o guardarse como snapshot inmutable. Las decisiones humanas (`accept`, `reject`, `revise`) se registran como historial, no como cambios de estado. No hay transiciones automáticas ni ejecución.
 
 ## 6. Seguridad
 
