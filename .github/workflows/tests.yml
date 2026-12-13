@@ -29,7 +29,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
       - name: Compile source and tests
         run: python -m compileall -q evo tests
       - name: Run standard-library test suite
