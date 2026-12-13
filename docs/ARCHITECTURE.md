@@ -94,7 +94,9 @@ Integración controlada + rollback
 
 Ciclos: `running`, `completed`, `failed`, `interrupted`.
 
-Planes: el generador determinista conserva hipótesis, alcance, validaciones y riesgos, y deja métricas, baseline, umbrales y presupuestos por completar. `execution_authorized` permanece en `false`; no existe ejecución ni workspace de laboratorio.\n\nPropuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística puede consultarse sin persistir o guardarse como snapshot inmutable. Las decisiones humanas (`accept`, `reject`, `revise`) se registran como historial, no como cambios de estado. No hay transiciones automáticas ni ejecución.
+Planes: el generador determinista conserva hipótesis, alcance, validaciones y riesgos, y deja métricas, baseline, umbrales y presupuestos por completar. `execution_authorized` permanece en `false`; no existe ejecución ni workspace de laboratorio.
+
+Propuestas: `received` significa validada estructuralmente y almacenada. La evaluación heurística puede consultarse sin persistir o guardarse como snapshot inmutable. Las decisiones humanas (`accept`, `reject`, `revise`) se registran como historial, no como cambios de estado. No hay transiciones automáticas ni ejecución.
 
 ## 6. Seguridad
 
