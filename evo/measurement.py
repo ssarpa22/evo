@@ -175,7 +175,7 @@ class MeasurementRegistry:
                 );
                 CREATE TABLE IF NOT EXISTS holdout_claims (
                     dataset_fingerprint TEXT PRIMARY KEY
-                        REFERENCES measurement_manifests(fingerprint),
+                        REFERENCES measurement_manifests(dataset_fingerprint),
                     experiment_id TEXT NOT NULL UNIQUE,
                     protocol_fingerprint TEXT NOT NULL,
                     claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
