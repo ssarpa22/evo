@@ -16,6 +16,10 @@
 
 **Línea EVO 1.1–2.0 en desarrollo, en PRs apilados #15–#19:** workflows persistentes con auditoría hash-chained; manifiestos de medición y holdout de un solo uso; ejecución del benchmark interno en un proceso hijo con timeout; generación opcional de propuestas con Ollama local; y chequeo de release desde CLI. Estas mejoras todavía no están integradas en `main`; deben validarse y fusionarse en orden.
 
+## EVO 2.1 — Inteligencia del repositorio (en desarrollo)
+
+La rama de trabajo agrega un escáner estático, determinista y de solo lectura para Python. `evo repo scan --root .` produce hallazgos con regla, severidad, ruta, línea, fragmento y SHA-256 de evidencia, además de una huella del árbol inspeccionado. Tiene límites de archivos y bytes; excluye entornos virtuales, dependencias, cachés y artefactos. Los hallazgos son señales para investigar, no defectos confirmados. El escáner no ejecuta código, no usa red y no modifica el repositorio. Ver [Inteligencia del repositorio](docs/REPOSITORY-INTELLIGENCE.md).
+
 ## Qué puede hacer hoy
 
 | Capacidad | Estado |
