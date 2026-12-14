@@ -92,9 +92,15 @@ class ResearchMemory:
             "event": event,
         }
         row["hash"] = _digest(_canonical(row))
+        encoded = _canonical(row) + "\n"
+        current_size = self.path.stat().st_size if self.path.exists() else 0
+        if current_size + len(encoded.encode("utf-8")) > MAX_MEMORY_BYTES:
+            raise ResearchIntegrityError(
+                f"research ledger would exceed the {MAX_MEMORY_BYTES}-byte safety limit"
+            )
         self.home.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(_canonical(row) + "\n")
+            handle.write(encoded)
             handle.flush()
 
     def prior_research(self) -> list[dict[str, Any]]:
