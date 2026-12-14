@@ -52,8 +52,8 @@ runs so the model can avoid repeating previously rejected reasoning.
 
 - No source code, repository metadata, or EVO SQLite database is modified by a
   research cycle.
-- The memory file is stored under the explicit `--home` directory, outside
-  the scanned repository when configured as shown.
+- The memory file is stored under the explicit `--home` directory; EVO rejects
+  configurations that resolve inside the scanned repository.
 - Model output remains an inert draft. It is not automatically added to the
   proposal database, accepted, planned, executed, committed, merged, or deployed.
 - Evidence verification proves that the cited line still matches the scanner
