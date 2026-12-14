@@ -52,6 +52,68 @@ def build_parser() -> argparse.ArgumentParser:
     repo_commands = repo_parser.add_subparsers(dest="repo_command", required=True)
     scan_parser = repo_commands.add_parser("scan", help="Produce deterministic, line-level Python repository evidence.")
     scan_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect (default: current directory).")
+    opportunities_parser = repo_commands.add_parser("opportunities", help="Rank actionable, evidence-linked repository review opportunities.")
+    opportunities_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect.")
+    opportunities_parser.add_argument("--limit", type=int, default=20, help="Maximum opportunities to return (1-100).")
+    prepare_parser = repo_commands.add_parser(
+        "prepare", help="Create verified baseline and editable candidate snapshots."
+    )
+    prepare_parser.add_argument("--root", type=Path, default=Path.cwd())
+
+    compare_parser = repo_commands.add_parser(
+        "compare", help="Compare static evidence between baseline and candidate snapshots."
+    )
+    compare_parser.add_argument("--baseline", type=Path, required=True)
+    compare_parser.add_argument("--candidate", type=Path, required=True)
+
+    apply_parser = repo_commands.add_parser(
+        "apply", help="Apply one exact, human-approved patch to a candidate workspace only."
+    )
+    apply_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    apply_parser.add_argument("--patch", type=Path, required=True, help="Strict JSON replacement patch.")
+    apply_parser.add_argument("--approve", action="store_true", help="Explicitly approve this candidate-only edit.")
+
+    draft_parser = repo_commands.add_parser(
+        "draft-patch", help="Draft one evidence-bound candidate patch with local Ollama; does not apply it."
+    )
+    draft_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    draft_parser.add_argument("--path", required=True, help="Candidate-relative Python file path.")
+    draft_parser.add_argument("--line", type=int, required=True, help="Verified evidence line in the candidate file.")
+    draft_parser.add_argument("--problem", required=True, help="Bounded change to investigate.")
+    draft_parser.add_argument("--model", default="qwen2.5:1.5b", help="Local Ollama model tag.")
+    draft_parser.add_argument("--timeout", type=float, default=90.0, help="Ollama timeout in seconds (1-120).")
+
+    auto_draft_parser = repo_commands.add_parser(
+        "draft-opportunity", help="Select the top verified candidate opportunity and draft a patch with local Ollama."
+    )
+    auto_draft_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    auto_draft_parser.add_argument("--model", default="qwen2.5:1.5b", help="Local Ollama model tag.")
+    auto_draft_parser.add_argument("--timeout", type=float, default=90.0, help="Ollama timeout in seconds (1-120).")
+
+    validate_parser = repo_commands.add_parser(
+        "validate", help="Run candidate unittest discovery after explicit approval; not an OS sandbox."
+    )
+    validate_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    validate_parser.add_argument("--approve-execution", action="store_true", help="Explicitly authorize executing candidate tests.")
+    validate_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit in seconds (1-120).")
+
+    validate_pair_parser = repo_commands.add_parser(
+        "validate-pair", help="Run the same approved unittest protocol against baseline and candidate."
+    )
+    validate_pair_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    validate_pair_parser.add_argument("--approve-execution", action="store_true", help="Explicitly authorize executing both test suites.")
+    validate_pair_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit per snapshot (1-120 seconds).")
+
+    experiment_parser = repo_commands.add_parser(
+        "experiment", help="Apply a reviewed patch to candidate, then compare static signals and paired tests."
+    )
+    experiment_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    experiment_parser.add_argument("--patch", type=Path, required=True, help="Reviewed patch JSON from draft-patch or draft-opportunity.")
+    experiment_parser.add_argument("--approve-patch", action="store_true", help="Explicitly approve applying this patch to candidate.")
+    experiment_parser.add_argument("--approve-execution", action="store_true", help="Explicitly approve running baseline and candidate tests.")
+    experiment_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit per snapshot (1-120 seconds).")
+
+
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
     cycle_parser.add_argument("--count", type=int, default=1, help="Number of cycles (1-1000).")
@@ -430,6 +492,118 @@ def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "repo" and args.repo_command == "prepare":
+        from .lab import prepare_repository_workspace
+        try:
+            result = prepare_repository_workspace(str(args.root), str(args.home))
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Workspace preparation failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "draft-patch":
+        from .patch_generation import draft_candidate_patch
+        try:
+            result = draft_candidate_patch(
+                str(args.workspace), args.path, args.line, args.problem,
+                str(args.home), model=args.model, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, GenerationError, RuntimeError) as exc:
+            print(f"Candidate patch drafting failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "experiment":
+        from .experiment import run_candidate_experiment
+        try:
+            result = run_candidate_experiment(
+                str(args.workspace), str(args.patch), str(args.home),
+                approve_patch=args.approve_patch,
+                approve_execution=args.approve_execution,
+                timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
+            print(f"Candidate experiment rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["assessment"] in {"both_passed", "candidate_only_passes"} else 1
+
+    if args.command == "repo" and args.repo_command == "validate-pair":
+        from .candidate_validation import validate_workspace_pair
+        try:
+            result = validate_workspace_pair(
+                str(args.workspace), str(args.home),
+                approved=args.approve_execution, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Paired candidate validation rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["assessment"] in {"both_passed", "candidate_only_passes"} else 1
+
+    if args.command == "repo" and args.repo_command == "validate":
+        from .candidate_validation import validate_candidate_tests
+        try:
+            result = validate_candidate_tests(
+                str(args.workspace), str(args.home),
+                approved=args.approve_execution, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Candidate validation rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["status"] == "passed" else 1
+
+    if args.command == "repo" and args.repo_command == "draft-opportunity":
+        from .patch_generation import draft_best_opportunity_patch
+        try:
+            result = draft_best_opportunity_patch(
+                str(args.workspace), str(args.home),
+                model=args.model, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, GenerationError, RepositoryScanError, RuntimeError) as exc:
+            print(f"Opportunity patch drafting failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "apply":
+        from .candidate_patch import apply_candidate_patch
+        try:
+            result = apply_candidate_patch(
+                str(args.workspace), str(args.patch), str(args.home),
+                approved=args.approve,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Candidate patch rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "compare":
+        from .lab import compare_repository_snapshots
+        try:
+            result = compare_repository_snapshots(
+                str(args.baseline), str(args.candidate), str(args.home)
+            )
+        except (OSError, ValueError, RepositoryScanError, RuntimeError) as exc:
+            print(f"Repository comparison failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "opportunities":
+        try:
+            from .opportunities import scan_and_prioritize
+            result = scan_and_prioritize(args.root, limit=args.limit)
+        except (OSError, ValueError, RepositoryScanError) as exc:
+            print(f"Repository prioritization failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
 
     if args.command == "repo" and args.repo_command == "scan":
         try:

@@ -103,13 +103,19 @@
 ## Fase 6 — Laboratorio de código aislado
 
 - [ ] Worktree/directorio desechable por experimento.
-- [ ] Allowlist de rutas y comandos; nunca shell arbitrario del LLM.
-- [ ] Timeouts, límites de procesos, memoria y disco.
-- [ ] Pruebas equivalentes para baseline y candidata.
+- [x] Primera operación fija: descubrimiento `unittest` en candidate, sin comandos aportados por el LLM y con aprobación explícita por ejecución.
+- [x] Timeout de pared y límite combinado de salida; logs y resultado persistidos fuera del workspace.
+- [ ] Sandbox real del sistema operativo/VM: bloquear red, procesos secundarios y filesystem fuera del workspace.
+- [ ] Límites efectivos de CPU, memoria y disco; terminación garantizada del árbol de procesos.
+- [x] Comparación inicial de tests `unittest` equivalentes para baseline y candidata, con el mismo intérprete, comando, entorno reducido y límites por ejecución.
+- [ ] Añadir métricas funcionales/performance y repetición estadística; el resultado actual solo compara pass/fail.
 - [ ] Evaluación con conjunto de regresión y holdout no consultado durante búsqueda.
-- [ ] Registro de diff, logs, entorno, métricas y artefactos.
+- [x] Informe combinado inicial de parche, comparación estática, resultados paired-test, aprobaciones y artefactos.
+- [ ] Registro de métricas funcionales/performance repetidas y artefactos completos.
 - [ ] Rollback probado y recuperación de experimentos interrumpidos.
 - [ ] Aprobación humana obligatoria para integrar cambios.
+
+**Límite actual:** `repo validate` ejecuta tests arbitrarios con los permisos del usuario; no es un sandbox y solo debe usarse con repositorios confiables. La validación automática de código no confiable queda bloqueada hasta contar con aislamiento real del sistema operativo. `repo validate-pair` compara únicamente pass/fail y no demuestra mejora de calidad ni rendimiento.
 
 **Aceptación:** demostrar mejora útil y rechazar regresiones sin alterar la rama estable.
 
@@ -161,3 +167,26 @@ No avanzar por entusiasmo ni maquillar métricas. Cada fase debe dejar código p
 - [x] Mantener aprobación humana; sin edición, ejecución, merge ni deploy automáticos.
 
 **Aceptación:** requiere suite local completa y `evo release-check` aprobados en Windows/Linux con Python 3.12/3.13. La calidad de las propuestas de Qwen debe evaluarse con resultados reales, no inferirse de la validez JSON.
+
+
+## Fase 3.7 — Priorización de oportunidades (EVO 2.3)
+
+- [x] Convertir hallazgos estáticos en tarjetas de revisión accionables.
+- [x] Priorizar señales de seguridad y corrección sobre mantenimiento.
+- [x] Incluir referencias exactas, fragmento y validación recomendada.
+- [x] Deduplicar señales y limitar el volumen de salida.
+- [x] Exponer `repo opportunities` sin SQLite ni inferencia.
+- [x] Incorporar el contrato de priorización al chequeo de release.
+- [ ] Validar la rama en Windows y Ubuntu con Python 3.12/3.13.
+- [ ] Evaluar utilidad real de las prioridades sobre repositorios de tamaño medio.
+
+**Aceptación:** el usuario obtiene una lista ordenada de oportunidades que puede revisar y validar, sin confundir señales estáticas con defectos confirmados.
+
+
+## Registro de validación local — 14-12-2026
+
+En Windows, el usuario informó que la suite completa y `evo release-check` finalizaron correctamente (15/15 controles). También validó por separado 10 tests de generación de parches y 7 tests del runner/validación pareada; la ayuda de `repo experiment` respondió correctamente.
+
+Se preparó un workspace real desde un repositorio de validación: 98 archivos copiados, baseline y candidate separados y comprobación de que el repositorio fuente no fue modificado. Esto valida la preparación, no la calidad de una mejora.
+
+**Pendiente para demostrar valor real:** ejecutar `repo draft-opportunity` sobre ese workspace, revisar manualmente el parche propuesto por Qwen y, solo si es correcto, autorizar un experimento con `--approve-patch --approve-execution`. No hay todavía un resultado de mejora real que pueda declararse. La validación Windows/Linux con Python 3.12/3.13 en CI sigue pendiente.

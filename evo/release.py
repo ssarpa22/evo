@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 2.2."""
+"""Read-only release-readiness checks for EVO 2.3."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -8,7 +8,8 @@ from typing import Any
 from . import __version__
 from .evidence import EvidencePolicy, evaluate_paired_evidence
 from .knowledge import EvidenceLedger
-from .lab import LabRequest, RunLimits
+from .lab import LabRequest, RunLimits, compare_repository_snapshots, prepare_repository_workspace
+from .candidate_patch import apply_candidate_patch
 from .workflow import Workflow
 from .db import Store
 from .proposals import parse_proposal_json
@@ -19,6 +20,7 @@ from .generation import MockProposalGenerator
 from .repository_scan import scan_repository
 from .research import ResearchMemory, record_decision, run_research_cycle
 import json
+import hashlib
 
 
 def run_release_check() -> dict[str, Any]:
@@ -28,7 +30,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "2.2.0", f"package version: {__version__}")
+    record("package_version", __version__ == "2.3.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -177,8 +179,89 @@ def run_release_check() -> dict[str, Any]:
                "verified repository evidence, duplicate suppression, and human decision ledger pass")
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         record("evidence_research_memory", False, str(exc))
+    try:
+        from .opportunities import prioritize_findings
+        triage = prioritize_findings({
+            "repository_fingerprint": "release-probe",
+            "findings": [
+                {"rule_id": "maintenance-marker", "severity": "info", "path": "a.py",
+                 "line": 1, "message": "marker", "evidence": "# TODO"},
+                {"rule_id": "dynamic-execution", "severity": "warning", "path": "b.py",
+                 "line": 2, "message": "dynamic execution", "evidence": "eval(value)"},
+            ],
+        })
+        valid = (triage["opportunity_count"] == 2
+                 and triage["opportunities"][0]["rule_id"] == "dynamic-execution"
+                 and triage["safety"]["read_only"])
+        record("actionable_opportunity_triage", valid,
+               "deterministic ranking prioritizes higher-risk evidence without execution")
+    except (TypeError, ValueError, RuntimeError) as exc:
+        record("actionable_opportunity_triage", False, str(exc))
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-repository-compare-release-") as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            home = root / "home"
+            baseline.mkdir()
+            candidate.mkdir()
+            (baseline / "probe.py").write_text("def probe(value=[]):\n    return value\n", encoding="utf-8")
+            (candidate / "probe.py").write_text("def probe(value=None):\n    return [] if value is None else value\n", encoding="utf-8")
+            comparison = compare_repository_snapshots(str(baseline), str(candidate), str(home))
+            valid = (comparison["assessment"]["static_candidate_looks_better"]
+                     and not comparison["assessment"]["behavioral_improvement_proven"]
+                     and not comparison["safety"]["input_repositories_modified"])
+        record("isolated_repository_comparison", valid,
+               "complete baseline/candidate static comparison persists without executing source")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("isolated_repository_comparison", False, str(exc))
+
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-candidate-patch-release-") as directory:
+            root = Path(directory)
+            source = root / "source"
+            home = root / "home"
+            source.mkdir()
+            original = "def probe():\n    return 1\n"
+            (source / "probe.py").write_text(original, encoding="utf-8")
+            workspace = prepare_repository_workspace(str(source), str(home))
+            candidate_file = Path(workspace["workspace"]["candidate"]) / "probe.py"
+            patch_file = root / "patch.json"
+            patch_file.write_text(json.dumps({
+                "schema_version": "1.0",
+                "path": "probe.py",
+                "expected_sha256": hashlib.sha256(candidate_file.read_bytes()).hexdigest(),
+                "old_text": "return 1",
+                "new_text": "return 2",
+            }), encoding="utf-8")
+            try:
+                apply_candidate_patch(
+                    workspace["manifest_file"], str(patch_file), str(home), approved=False
+                )
+            except ValueError:
+                approval_required = True
+            else:
+                approval_required = False
+            result = apply_candidate_patch(
+                workspace["manifest_file"], str(patch_file), str(home), approved=True
+            )
+            valid = (
+                approval_required
+                and result["status"] == "applied_to_candidate"
+                and "return 2" in candidate_file.read_text(encoding="utf-8")
+                and (Path(workspace["workspace"]["baseline"]) / "probe.py").read_text(encoding="utf-8") == original
+                and (source / "probe.py").read_text(encoding="utf-8") == original
+                and Path(result["backup_file"]).is_file()
+            )
+        record("human_approved_candidate_patch", valid,
+               "exact SHA-256 guarded edit changes candidate only after explicit approval and keeps backup")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("human_approved_candidate_patch", False, str(exc))
+
     return {
-        "release_version": "2.2.0",
+        "release_version": "2.3.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),

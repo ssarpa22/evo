@@ -15,6 +15,7 @@ from typing import Any
 
 from .generation import MockProposalGenerator, OllamaProposalGenerator
 from .repository_scan import scan_repository
+from .opportunities import prioritize_findings
 
 MAX_CONTEXT_FINDINGS = 8
 MAX_CONTEXT_CHARS = 5_000
@@ -186,6 +187,15 @@ def run_research_cycle(
         raise ValueError("research memory directory must be outside the scanned repository")
     report = scan_repository(base)
     findings = _verified_findings(base, report, max_findings)
+    verified_refs = {item["ref"] for item in findings}
+    verified_report = dict(report)
+    verified_report["findings"] = [
+        item for item in report["findings"]
+        if (Path(item["path"]).as_posix() + ":" + str(item["line"])) in verified_refs
+    ]
+    opportunities = prioritize_findings(
+        verified_report, limit=max_findings
+    )["opportunities"]
     # Re-scan after line verification to detect edits that occurred during the
     # evidence read. Never generate from a mixed repository snapshot.
     confirmation = scan_repository(base)
@@ -209,6 +219,7 @@ def run_research_cycle(
             "repository_fingerprint": report["repository_fingerprint"],
             "verified_findings": len(findings),
             "proposal": prior.get("proposal"),
+            "opportunities": opportunities,
             "message": "This exact repository fingerprint was already researched; no duplicate proposal generated.",
         }
 
@@ -249,6 +260,7 @@ def run_research_cycle(
         "scanner_version": report["scanner_version"],
         "finding_count": report["finding_count"],
         "verified_findings": findings,
+        "opportunities": opportunities,
         "proposal": proposal_payload,
         "provider": provider if proposal_payload else None,
         "model": model if provider == "ollama" and proposal_payload else None,
@@ -266,6 +278,7 @@ def run_research_cycle(
         "verified_findings": len(findings),
         "scan_complete": scan_complete,
         "evidence_refs": list(refs),
+        "opportunities": opportunities,
         "proposal": proposal_payload,
         "memory_file": str(memory.path),
         "safety": {

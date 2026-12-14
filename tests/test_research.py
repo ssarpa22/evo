@@ -139,5 +139,28 @@ class ResearchCycleTests(unittest.TestCase):
                 record_decision(temporary, "missing", "accept", "reviewer", "Looks good.")
 
 
+    def test_opportunities_only_include_verified_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "sample.py").write_text(
+                "# TODO: verified item\n# FIXME: unverified item\n",
+                encoding="utf-8",
+            )
+            verified = [{
+                "ref": "sample.py:1",
+                "rule_id": "maintenance-marker",
+                "severity": "info",
+                "message": "verified marker",
+                "evidence": "# TODO: verified item",
+                "evidence_sha256": "test-digest",
+            }]
+            with patch("evo.research._verified_findings", return_value=verified):
+                result = run_research_cycle(repo, root / "home", provider="mock")
+            opportunity_refs = {item["evidence_ref"] for item in result["opportunities"]}
+            self.assertEqual(opportunity_refs, {"sample.py:1"})
+            self.assertTrue(opportunity_refs.issubset(set(result["evidence_refs"])))
+
 if __name__ == "__main__":
     unittest.main()

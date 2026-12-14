@@ -20,6 +20,22 @@
 
 EVO 2.2 conecta el escáner estático con generación local basada en evidencia, memoria persistente y un loop de investigación acotado. Antes de enviar hallazgos a Ollama, vuelve a leer cada línea y comprueba su fragmento y SHA-256. El modelo recibe hasta ocho señales verificadas y debe citar al menos una referencia real `ruta.py:línea`; las citas inventadas o ausentes invalidan la propuesta. Un ledger JSONL fuera del repositorio conserva fingerprints, evidencia, borradores y decisiones humanas con una cadena SHA-256 verificable. El loop tiene un máximo de 25 ciclos y no repite una huella de repositorio ya investigada. No modifica código, no ejecuta propuestas ni aprueba, fusiona o despliega. Ver [ciclo de investigación](docs/RESEARCH-CYCLE.md).
 
+## EVO 2.3 — Oportunidades accionables (en desarrollo)
+
+EVO 2.3 agrega una capa determinista de priorización sobre los hallazgos del
+escáner. El comando `repo opportunities` devuelve tarjetas ordenadas con
+prioridad heurística, categoría, referencia exacta `archivo.py:línea` y una
+prueba sugerida para validar cada señal. No llama al modelo, no inicializa
+SQLite y no ejecuta ni modifica el repositorio.
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo repo opportunities --root . --limit 20
+```
+
+Los puntajes sirven para ordenar revisiones, no representan probabilidades ni
+confirman defectos. La suite y el release-check de esta rama todavía deben
+validarse localmente antes de considerar EVO 2.3 listo.
+
 ## Qué puede hacer hoy
 
 | Capacidad | Estado |
@@ -44,7 +60,7 @@ EVO 2.2 conecta el escáner estático con generación local basada en evidencia,
 | Historial de transiciones append-only con cadena SHA-256 | Implementado en 1.1; verificable, no inviolable |
 | Exportar/importar workflows | Implementado en 1.1; requiere los registros fuente locales |
 | Verificar existencia/calidad de referencias de evidencia externas | Pendiente; hoy se almacenan como identificadores opacos |
-| Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
+| Redactar un parche mínimo con Ollama local | Implementado en esta rama; borrador inerte, con hash y evidencia exacta | Aplicar un parche revisado a candidate | Implementado en esta rama; requiere `--approve`, backup y auditoría | Ejecutar tests arbitrarios del proyecto automáticamente | No implementado; requiere sandbox OS-level y autorización separada |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
 ## Arquitectura de mejora
@@ -211,3 +227,79 @@ Los puntajes no miden inteligencia, calidad general de software ni éxito comerc
 - Ollama, cuando se integre, será opcional y local; no se expondrá a la red.
 
 **EVO no debe afirmar que mejoró: debe demostrarlo.**
+
+
+## Comparar una versión base con una candidata
+
+EVO puede preparar dos copias verificadas del repositorio y compararlas:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo prepare --root .
+```
+
+El comando devuelve las rutas de `baseline` y `candidate`. Editá solamente
+la copia candidata y compará ambas:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo compare --baseline "RUTA_BASELINE" --candidate "RUTA_CANDIDATE"
+```
+
+El informe incluye fingerprints, inventario, hallazgos agregados/eliminados y
+cambios en señales de error/advertencia. Se guarda en
+`%LOCALAPPDATA%\EVO\lab-runs` (o en la carpeta indicada por `--home`).
+Ambos escaneos deben ser completos. No se ejecuta código ni se modifican las
+carpetas de entrada. Una reducción de señales estáticas no prueba que el
+comportamiento se conserve ni que el programa sea más rápido; el informe
+marca explícitamente la validación conductual como pendiente.
+
+
+Para avanzar desde una oportunidad detectada hasta un parche concreto, podés pedirle a Ollama que redacte un reemplazo mínimo sobre una línea de evidencia de la copia candidata:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo repo draft-patch --workspace "RUTA_WORKSPACE_JSON" --path "evo/archivo.py" --line 77 --problem "Reducir el manejo excesivamente amplio de excepciones sin ocultar errores inesperados."
+```
+
+El generador usa únicamente Ollama local, fija ruta y SHA-256 del archivo, exige que el texto anterior exista una sola vez dentro de la ventana de evidencia y rechaza cambios que rompan la sintaxis Python. Guarda un JSON inerte en `lab-runs`: no modifica baseline, candidate ni el repositorio original. Revisá el parche y aplicalo por separado con `repo apply --approve`. La generación no equivale a validar comportamiento.
+
+Para aplicar un cambio revisado únicamente en `candidate`, EVO admite un
+parche JSON estricto con hash previo y reemplazo exacto. Requiere aprobación
+explícita con `repo apply --approve`, guarda backup e informe fuera del
+workspace y nunca ejecuta el código modificado. Ver
+[el flujo de comparación y parches](docs/ISOLATED-REPOSITORY-COMPARISON.md).
+
+
+## Validar pruebas de una candidata
+
+Si confiás en el repositorio y sus tests, podés ejecutar el descubrimiento fijo de `unittest` exclusivamente sobre la copia candidata:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo validate --workspace "RUTA_WORKSPACE_JSON" --approve-execution --timeout 60
+```
+
+La aprobación es obligatoria en cada ejecución. EVO limita el tiempo y la salida, registra logs y resultado fuera del workspace y no acepta comandos del modelo. **No es un sandbox:** los tests ejecutan código arbitrario con los permisos del usuario y pueden acceder a red, procesos y archivos del equipo. No lo uses con repositorios no confiables. Para esos casos hace falta una VM o sandbox del sistema operativo.
+
+
+### Comparar tests entre baseline y candidata
+
+Después de preparar el workspace, el comando \`repo validate-pair\` ejecuta el mismo descubrimiento \`unittest\` en ambas copias y guarda un informe comparativo. Requiere aprobación explícita:
+
+\`\`\`powershell
+python -m evo repo validate-pair --workspace RUTA\\workspace.json --approve-execution
+\`\`\`
+
+El timeout se aplica por copia. El resultado solo compara pass/fail; no demuestra mejora funcional ni de rendimiento. Los tests del repositorio se ejecutan con los permisos del usuario: **no es un sandbox del sistema operativo**. Usalo únicamente con repositorios confiables.
+
+
+## Documentación del flujo EVO 2.3
+
+El recorrido completo —preparación, priorización, generación con Ollama, revisión del parche, aplicación aprobada y validación pareada— está documentado en [EVO 2.3: flujo de oportunidades y experimentos](docs/EVO-2.3-EXPERIMENT-WORKFLOW.md).
+
+### Ejecutar un experimento completo sobre la candidata
+
+Después de generar y revisar un parche con `repo draft-opportunity`, podés ejecutar el flujo completo:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo experiment --workspace "PATH_TO_WORKSPACE_JSON" --patch "PATH_TO_REVIEWED_PATCH.json" --approve-patch --approve-execution --timeout 60
+```
+
+El comando aplica el parche solo a la candidata, conserva un backup, compara señales estáticas y ejecuta el mismo protocolo `unittest` en baseline y candidata. Las dos aprobaciones son obligatorias. Los tests se ejecutan con los permisos del usuario: **no es un sandbox**. El informe combinado queda en `--home\lab-runs`; no hay rollback automático, merge ni deploy.
