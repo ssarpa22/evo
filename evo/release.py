@@ -224,7 +224,7 @@ def run_release_check() -> dict[str, Any]:
             source = root / "source"
             home = root / "home"
             source.mkdir()
-            original = "def probe():\\n    return 1\\n"
+            original = "def probe():\n    return 1\n"
             (source / "probe.py").write_text(original, encoding="utf-8")
             workspace = prepare_repository_workspace(str(source), str(home))
             candidate_file = Path(workspace["workspace"]["candidate"]) / "probe.py"
