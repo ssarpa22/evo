@@ -141,6 +141,19 @@ class OllamaGeneratorTests(unittest.TestCase):
                     required_refs=("src/module.py:12",),
                 )
 
+    def test_research_proposal_cannot_add_unverified_citations(self):
+        payload = valid_payload()
+        payload["problem"] = "Evidence at src/module.py:12 and fabricated.py:99."
+        opener = FakeOpener(FakeResponse(json.dumps({
+            "response": json.dumps(payload)
+        }).encode("utf-8")))
+        with patch("evo.generation.build_opener", return_value=opener):
+            with self.assertRaisesRegex(GenerationError, "unverified path:line"):
+                OllamaProposalGenerator("qwen").generate(
+                    "Investigate.", research_context="[src/module.py:12] source=call()",
+                    required_refs=("src/module.py:12",),
+                )
+
     def test_invalid_outer_json_is_rejected(self):
         opener = FakeOpener(FakeResponse(b"not-json"))
         with patch("evo.generation.build_opener", return_value=opener):
