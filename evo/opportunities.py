@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .repository_scan import RepositoryScanError, scan_repository
+from .repository_scan import scan_repository
 
 _RULES = {
     "python-syntax-error": (35, "correctness", "Compile the affected module and add a focused regression test."),
