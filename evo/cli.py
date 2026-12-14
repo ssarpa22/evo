@@ -52,6 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
     repo_commands = repo_parser.add_subparsers(dest="repo_command", required=True)
     scan_parser = repo_commands.add_parser("scan", help="Produce deterministic, line-level Python repository evidence.")
     scan_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect (default: current directory).")
+    opportunities_parser = repo_commands.add_parser("opportunities", help="Rank actionable, evidence-linked repository review opportunities.")
+    opportunities_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect.")
+    opportunities_parser.add_argument("--limit", type=int, default=20, help="Maximum opportunities to return (1-100).")
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
     cycle_parser.add_argument("--count", type=int, default=1, help="Number of cycles (1-1000).")
@@ -430,6 +433,16 @@ def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "repo" and args.repo_command == "opportunities":
+        try:
+            from .opportunities import scan_and_prioritize
+            result = scan_and_prioritize(args.root, limit=args.limit)
+        except (OSError, ValueError, RepositoryScanError) as exc:
+            print(f"Repository prioritization failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
 
     if args.command == "repo" and args.repo_command == "scan":
         try:
