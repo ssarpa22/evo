@@ -288,3 +288,14 @@ python -m evo repo validate-pair --workspace RUTA\\workspace.json --approve-exec
 \`\`\`
 
 El timeout se aplica por copia. El resultado solo compara pass/fail; no demuestra mejora funcional ni de rendimiento. Los tests del repositorio se ejecutan con los permisos del usuario: **no es un sandbox del sistema operativo**. Usalo únicamente con repositorios confiables.
+
+
+### Ejecutar un experimento completo sobre la candidata
+
+Después de generar y revisar un parche con `repo draft-opportunity`, podés ejecutar el flujo completo:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo experiment --workspace "PATH_TO_WORKSPACE_JSON" --patch "PATH_TO_REVIEWED_PATCH.json" --approve-patch --approve-execution --timeout 60
+```
+
+El comando aplica el parche solo a la candidata, conserva un backup, compara señales estáticas y ejecuta el mismo protocolo `unittest` en baseline y candidata. Las dos aprobaciones son obligatorias. Los tests se ejecutan con los permisos del usuario: **no es un sandbox**. El informe combinado queda en `--home\lab-runs`; no hay rollback automático, merge ni deploy.
