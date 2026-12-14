@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 2.2."""
+"""Read-only release-readiness checks for EVO 2.3."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -28,7 +28,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "2.2.0", f"package version: {__version__}")
+    record("package_version", __version__ == "2.3.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -177,8 +177,26 @@ def run_release_check() -> dict[str, Any]:
                "verified repository evidence, duplicate suppression, and human decision ledger pass")
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         record("evidence_research_memory", False, str(exc))
+    try:
+        from .opportunities import prioritize_findings
+        triage = prioritize_findings({
+            "repository_fingerprint": "release-probe",
+            "findings": [
+                {"rule_id": "maintenance-marker", "severity": "info", "path": "a.py",
+                 "line": 1, "message": "marker", "evidence": "# TODO"},
+                {"rule_id": "dynamic-execution", "severity": "warning", "path": "b.py",
+                 "line": 2, "message": "dynamic execution", "evidence": "eval(value)"},
+            ],
+        })
+        valid = (triage["opportunity_count"] == 2
+                 and triage["opportunities"][0]["rule_id"] == "dynamic-execution"
+                 and triage["safety"]["read_only"])
+        record("actionable_opportunity_triage", valid,
+               "deterministic ranking prioritizes higher-risk evidence without execution")
+    except (TypeError, ValueError, RuntimeError) as exc:
+        record("actionable_opportunity_triage", False, str(exc))
     return {
-        "release_version": "2.2.0",
+        "release_version": "2.3.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),
