@@ -1,9 +1,12 @@
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from evo.lab import compare_repository_snapshots
+from evo.cli import main
 
 
 class RepositorySnapshotComparisonTests(unittest.TestCase):
@@ -33,6 +36,28 @@ class RepositorySnapshotComparisonTests(unittest.TestCase):
             self.assertFalse(report["safety"]["input_repositories_modified"])
             saved = json.loads(Path(report["report_file"]).read_text(encoding="utf-8"))
             self.assertEqual(saved["run_id"], report["run_id"])
+
+
+    def test_cli_exposes_comparison_without_database_initialization(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            home = root / "evo-home"
+            baseline.mkdir()
+            candidate.mkdir()
+            (baseline / "sample.py").write_text("def f(value=[]):\\n    return value\\n", encoding="utf-8")
+            (candidate / "sample.py").write_text("def f(value=None):\\n    return [] if value is None else value\\n", encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = main([
+                    "--home", str(home), "repo", "compare",
+                    "--baseline", str(baseline), "--candidate", str(candidate),
+                ])
+            self.assertEqual(result, 0)
+            payload = json.loads(output.getvalue())
+            self.assertEqual(payload["comparison_type"], "static_repository_evidence")
+            self.assertTrue(Path(payload["report_file"]).is_file())
 
     def test_rejects_same_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
