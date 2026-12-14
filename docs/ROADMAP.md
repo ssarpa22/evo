@@ -110,7 +110,8 @@
 - [x] Comparación inicial de tests `unittest` equivalentes para baseline y candidata, con el mismo intérprete, comando, entorno reducido y límites por ejecución.
 - [ ] Añadir métricas funcionales/performance y repetición estadística; el resultado actual solo compara pass/fail.
 - [ ] Evaluación con conjunto de regresión y holdout no consultado durante búsqueda.
-- [ ] Registro de diff, logs, entorno, métricas y artefactos.
+- [x] Informe combinado inicial de parche, comparación estática, resultados paired-test, aprobaciones y artefactos.
+- [ ] Registro de métricas funcionales/performance repetidas y artefactos completos.
 - [ ] Rollback probado y recuperación de experimentos interrumpidos.
 - [ ] Aprobación humana obligatoria para integrar cambios.
 
