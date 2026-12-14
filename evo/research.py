@@ -187,9 +187,12 @@ def run_research_cycle(
         raise ResearchIntegrityError("repository changed during evidence verification; rerun the cycle")
     memory = ResearchMemory(memory_home)
     previous = memory.prior_research()
+    scan_complete = report["inventory"]["files_skipped"] == 0
+    reusable_statuses = {"draft", "no-evidence"} if scan_complete else {"partial-scan"}
     prior = next(
         (event for event in reversed(previous)
-         if event.get("repository_fingerprint") == report["repository_fingerprint"]),
+         if event.get("repository_fingerprint") == report["repository_fingerprint"]
+         and event.get("status") in reusable_statuses),
         None,
     )
     if prior is not None:
@@ -207,7 +210,6 @@ def run_research_cycle(
     proposal_payload = None
     refs: tuple[str, ...] = ()
     context, refs = _evidence_context(findings)
-    scan_complete = report["inventory"]["files_skipped"] == 0
     if findings and scan_complete:
         prior_decisions = memory.prior_decisions()
         lessons = [
