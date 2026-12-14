@@ -139,6 +139,11 @@ def scan_repository(root: str | Path, *, max_files: int = MAX_FILES,
         try:
             size = path.stat().st_size
             if size > MAX_FILE_BYTES:
+                relative = path.relative_to(base).as_posix()
+                fingerprint.update(relative.encode("utf-8"))
+                fingerprint.update(b"\\0SKIPPED:")
+                fingerprint.update(str(size).encode("ascii"))
+                fingerprint.update(b"\\0")
                 skipped += 1
                 continue
             total_bytes += size
