@@ -69,7 +69,7 @@ class ResearchMemory:
                     raise ResearchIntegrityError(f"invalid ledger event at line {number}")
                 events.append(row["event"])
                 previous = row["hash"]
-        except (OSError, json.JSONDecodeError, TypeError, KeyError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError, TypeError, KeyError) as exc:
             raise ResearchIntegrityError(f"could not read research ledger: {exc}") from exc
         return events
 
@@ -81,7 +81,10 @@ class ResearchMemory:
             )
         previous = "0" * 64
         if self.path.exists() and self.path.stat().st_size:
-            last = json.loads(self.path.read_text(encoding="utf-8").splitlines()[-1])
+            lines = self.path.read_text(encoding="utf-8").splitlines()
+            if not lines:
+                raise ResearchIntegrityError("research ledger contains no valid records")
+            last = json.loads(lines[-1])
             previous = last["hash"]
         row = {
             "seq": len(events) + 1,
@@ -190,8 +193,9 @@ def run_research_cycle(
         None,
     )
     if prior is not None:
+        prior_status = "unchanged" if prior.get("status") == "draft" else prior.get("status", "unchanged")
         return {
-            "status": "unchanged",
+            "status": prior_status,
             "run_id": prior["run_id"],
             "repository_fingerprint": report["repository_fingerprint"],
             "verified_findings": len(findings),
@@ -273,9 +277,14 @@ def record_decision(home: str | Path, run_id: str, decision: str,
     if not isinstance(rationale, str) or not rationale.strip() or len(rationale) > 2_000:
         raise ValueError("rationale must contain 1-2000 characters")
     memory = ResearchMemory(home)
-    if not any(event.get("type") == "research" and event.get("run_id") == run_id
-               for event in memory.prior_research()):
+    source_run = next(
+        (event for event in memory.prior_research() if event.get("run_id") == run_id),
+        None,
+    )
+    if source_run is None:
         raise ValueError("research run not found")
+    if not source_run.get("proposal"):
+        raise ValueError("research run has no proposal draft to review")
     event = {
         "type": "decision",
         "run_id": run_id,
