@@ -83,6 +83,13 @@ def build_parser() -> argparse.ArgumentParser:
     draft_parser.add_argument("--model", default="qwen2.5:1.5b", help="Local Ollama model tag.")
     draft_parser.add_argument("--timeout", type=float, default=90.0, help="Ollama timeout in seconds (1-120).")
 
+    auto_draft_parser = repo_commands.add_parser(
+        "draft-opportunity", help="Select the top verified candidate opportunity and draft a patch with local Ollama."
+    )
+    auto_draft_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    auto_draft_parser.add_argument("--model", default="qwen2.5:1.5b", help="Local Ollama model tag.")
+    auto_draft_parser.add_argument("--timeout", type=float, default=90.0, help="Ollama timeout in seconds (1-120).")
+
 
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
@@ -482,6 +489,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         except (OSError, ValueError, GenerationError, RuntimeError) as exc:
             print(f"Candidate patch drafting failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "draft-opportunity":
+        from .patch_generation import draft_best_opportunity_patch
+        try:
+            result = draft_best_opportunity_patch(
+                str(args.workspace), str(args.home),
+                model=args.model, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, GenerationError, RepositoryScanError, RuntimeError) as exc:
+            print(f"Opportunity patch drafting failed: {exc}", file=sys.stderr)
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
