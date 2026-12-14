@@ -263,3 +263,173 @@ def compare_repository_snapshots(
     )
     temporary_path.replace(report_path)
     return report
+
+
+def prepare_repository_workspace(
+    source_root: str,
+    home: str,
+) -> dict[str, Any]:
+    """Create baseline and editable candidate snapshots outside the source tree.
+
+    Common dependency/build directories and likely secret files are excluded.
+    The source is fingerprinted before and after copying; a concurrent source
+    change aborts and removes the staging workspace.
+    """
+    import fnmatch
+    import os
+    import shutil
+    import uuid
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    from .repository_scan import IGNORED_DIRS, scan_repository
+
+    source = Path(source_root).expanduser().resolve()
+    data_home = Path(home).expanduser().resolve()
+    if not source.is_dir():
+        raise ValueError("source repository must be an existing directory")
+    try:
+        data_home.relative_to(source)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("EVO data home must be outside the source repository")
+
+    ignored_dirs = set(IGNORED_DIRS) | {
+        ".next", ".turbo", ".cache", ".idea", ".pytest_cache", ".mypy_cache",
+        ".ruff_cache", ".tox", "venv", "target", "coverage",
+    }
+    secret_patterns = (
+        ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx",
+        "id_rsa*", "id_ed25519*", "credentials.json", "secrets.*",
+    )
+    max_files = 20_000
+    max_bytes = 200 * 1024 * 1024
+
+    def files_under(root: Path):
+        for current, directories, filenames in os.walk(root, followlinks=False):
+            current_path = Path(current)
+            directories[:] = sorted(
+                name for name in directories
+                if name not in ignored_dirs and not (current_path / name).is_symlink()
+            )
+            for filename in sorted(filenames):
+                path = current_path / filename
+                if path.is_symlink() or any(fnmatch.fnmatch(filename, pattern) for pattern in secret_patterns):
+                    continue
+                yield path
+
+    def fingerprint_tree(root: Path) -> tuple[str, int, int]:
+        digest = hashlib.sha256()
+        count = total = 0
+        for path in files_under(root):
+            size = path.stat().st_size
+            count += 1
+            total += size
+            if count > max_files:
+                raise ValueError(f"repository snapshot exceeds {max_files} files")
+            if total > max_bytes:
+                raise ValueError(f"repository snapshot exceeds {max_bytes} bytes")
+            relative = path.relative_to(root).as_posix()
+            digest.update(relative.encode("utf-8") + b"\\0")
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        return digest.hexdigest(), count, total
+
+    def copy_tree(source_path: Path, destination: Path) -> tuple[int, int]:
+        destination.mkdir(parents=True, exist_ok=False)
+        copied = total = 0
+        for path in files_under(source_path):
+            size = path.stat().st_size
+            copied += 1
+            total += size
+            if copied > max_files or total > max_bytes:
+                raise ValueError("repository snapshot exceeds configured file/byte limits")
+            target = destination / path.relative_to(source_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+        return copied, total
+
+    source_scan_before = scan_repository(source)
+    if source_scan_before["inventory"]["files_skipped"]:
+        raise ValueError("source repository scan is incomplete; refusing to prepare a workspace")
+    source_fingerprint_before = fingerprint_tree(source)
+
+    run_id = str(uuid.uuid4())
+    workspaces_home = data_home / "lab-workspaces"
+    reports_home = data_home / "lab-runs"
+    workspaces_home.mkdir(parents=True, exist_ok=True)
+    reports_home.mkdir(parents=True, exist_ok=True)
+    staging = workspaces_home / f".{run_id}.staging"
+    final_workspace = workspaces_home / run_id
+
+    try:
+        staging.mkdir()
+        baseline_path = staging / "baseline"
+        candidate_path = staging / "candidate"
+        copied_files, copied_bytes = copy_tree(source, baseline_path)
+        copy_tree(baseline_path, candidate_path)
+
+        source_fingerprint_after = fingerprint_tree(source)
+        baseline_fingerprint = fingerprint_tree(baseline_path)
+        candidate_fingerprint = fingerprint_tree(candidate_path)
+        if source_fingerprint_before != source_fingerprint_after:
+            raise ValueError("source repository changed during snapshot creation; workspace discarded")
+        if not (
+            source_fingerprint_before[0] == baseline_fingerprint[0] == candidate_fingerprint[0]
+            and source_fingerprint_before[1:] == baseline_fingerprint[1:] == candidate_fingerprint[1:]
+        ):
+            raise ValueError("snapshot verification failed; workspace discarded")
+
+        baseline_scan = scan_repository(baseline_path)
+        candidate_scan = scan_repository(candidate_path)
+        if (
+            baseline_scan["repository_fingerprint"] != source_scan_before["repository_fingerprint"]
+            or candidate_scan["repository_fingerprint"] != source_scan_before["repository_fingerprint"]
+            or baseline_scan["inventory"]["files_skipped"]
+            or candidate_scan["inventory"]["files_skipped"]
+        ):
+            raise ValueError("Python source snapshot verification failed; workspace discarded")
+
+        staging.replace(final_workspace)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+    report_path = reports_home / f"{run_id}-workspace.json"
+    report = {
+        "schema_version": "1.0",
+        "run_id": run_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "source": {
+            "path": str(source),
+            "python_fingerprint": source_scan_before["repository_fingerprint"],
+            "tree_fingerprint": source_fingerprint_before[0],
+        },
+        "workspace": {
+            "baseline": str(final_workspace / "baseline"),
+            "candidate": str(final_workspace / "candidate"),
+            "files_copied": copied_files,
+            "bytes_copied": copied_bytes,
+            "excluded_directories": sorted(ignored_dirs),
+            "excluded_secret_patterns": list(secret_patterns),
+        },
+        "safety": {
+            "source_repository_modified": False,
+            "candidate_is_editable_copy": True,
+            "baseline_is_separate_copy": True,
+            "secret_patterns_excluded": True,
+            "executes_repository_code": False,
+            "uses_network": False,
+        },
+        "next_step": "Edit only the candidate directory, then run evo repo compare with the two workspace paths.",
+        "manifest_file": str(report_path),
+    }
+    temporary_report = report_path.with_suffix(".json.tmp")
+    temporary_report.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
+    temporary_report.replace(report_path)
+    return report
