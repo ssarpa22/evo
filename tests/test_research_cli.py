@@ -15,7 +15,7 @@ class ResearchCliTests(unittest.TestCase):
             repo = base / "repo"
             home = base / "evo-home"
             repo.mkdir()
-            (repo / "sample.py").write_text("# TODO: verify the cycle\\n", encoding="utf-8")
+            (repo / "sample.py").write_text("# TODO: verify the cycle\n", encoding="utf-8")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 result = main([
@@ -34,7 +34,7 @@ class ResearchCliTests(unittest.TestCase):
             base = Path(temporary)
             repo = base / "repo"
             repo.mkdir()
-            (repo / "sample.py").write_text("# TODO: inspect\\n", encoding="utf-8")
+            (repo / "sample.py").write_text("# TODO: inspect\n", encoding="utf-8")
             output = io.StringIO()
             with contextlib.redirect_stderr(output):
                 result = main([
