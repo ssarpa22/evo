@@ -96,3 +96,142 @@ def run_registered_experiment(request: LabRequest, limits: RunLimits | None = No
         },
         "execution_boundary": "fixed in-process Python operation; not a security sandbox",
     }
+
+
+
+def compare_repository_snapshots(
+    baseline_root: str,
+    candidate_root: str,
+    home: str,
+) -> dict[str, Any]:
+    """Compare static scanner evidence for two repository snapshots.
+
+    This is a deterministic static comparison, not a behavioral test. Incomplete
+    scans are rejected so a smaller candidate inventory cannot look like an
+    improvement merely because files were skipped.
+    """
+    from pathlib import Path
+
+    from .repository_scan import RepositoryScanError, scan_repository
+
+    baseline_path = Path(baseline_root).expanduser().resolve()
+    candidate_path = Path(candidate_root).expanduser().resolve()
+    if not baseline_path.is_dir() or not candidate_path.is_dir():
+        raise ValueError("baseline and candidate must be existing directories")
+    if baseline_path == candidate_path:
+        raise ValueError("baseline and candidate must be different directories")
+    if baseline_path in candidate_path.parents or candidate_path in baseline_path.parents:
+        raise ValueError("baseline and candidate directories must not contain one another")
+
+    baseline = scan_repository(baseline_path)
+    candidate = scan_repository(candidate_path)
+    for label, report in (("baseline", baseline), ("candidate", candidate)):
+        if report["inventory"]["files_skipped"]:
+            raise ValueError(
+                f"{label} scan was incomplete; skipped "
+                f"{report['inventory']['files_skipped']} file(s)"
+            )
+
+    def indexed(report: dict[str, Any]) -> dict[tuple[str, str, int, str], dict[str, Any]]:
+        return {
+            (item["rule_id"], item["path"], item["line"], item["evidence_sha256"]): item
+            for item in report["findings"]
+        }
+
+    before = indexed(baseline)
+    after = indexed(candidate)
+    removed_keys = sorted(set(before) - set(after))
+    added_keys = sorted(set(after) - set(before))
+
+    def public_finding(key: tuple[str, str, int, str], source: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "rule_id": key[0],
+            "path": key[1],
+            "line": key[2],
+            "severity": source["severity"],
+            "message": source["message"],
+            "evidence": source["evidence"],
+        }
+
+    def severity_count(report: dict[str, Any], severity: str) -> int:
+        return sum(1 for item in report["findings"] if item["severity"] == severity)
+
+    baseline_blocking = severity_count(baseline, "error") + severity_count(baseline, "warning")
+    candidate_blocking = severity_count(candidate, "error") + severity_count(candidate, "warning")
+    new_blocking = sum(1 for key in added_keys if after[key]["severity"] in {"error", "warning"})
+    removed_blocking = sum(1 for key in removed_keys if before[key]["severity"] in {"error", "warning"})
+    report: dict[str, Any] = {
+        "schema_version": "1.0",
+        "comparison_type": "static_repository_evidence",
+        "status": "completed",
+        "inputs": {
+            "baseline": {
+                "path": str(baseline_path),
+                "fingerprint": baseline["repository_fingerprint"],
+                "inventory": baseline["inventory"],
+                "finding_count": baseline["finding_count"],
+                "findings_by_rule": baseline["findings_by_rule"],
+                "error_count": severity_count(baseline, "error"),
+                "warning_count": severity_count(baseline, "warning"),
+            },
+            "candidate": {
+                "path": str(candidate_path),
+                "fingerprint": candidate["repository_fingerprint"],
+                "inventory": candidate["inventory"],
+                "finding_count": candidate["finding_count"],
+                "findings_by_rule": candidate["findings_by_rule"],
+                "error_count": severity_count(candidate, "error"),
+                "warning_count": severity_count(candidate, "warning"),
+            },
+        },
+        "delta": {
+            "findings_removed": len(removed_keys),
+            "findings_added": len(added_keys),
+            "blocking_findings_removed": removed_blocking,
+            "blocking_findings_added": new_blocking,
+            "blocking_findings_change": candidate_blocking - baseline_blocking,
+            "removed": [public_finding(key, before[key]) for key in removed_keys],
+            "added": [public_finding(key, after[key]) for key in added_keys],
+        },
+        "assessment": {
+            "static_signals_reduced": candidate_blocking < baseline_blocking,
+            "no_new_blocking_signals": new_blocking == 0,
+            "static_candidate_looks_better": (
+                candidate_blocking < baseline_blocking and new_blocking == 0
+            ),
+            "behavioral_improvement_proven": False,
+            "requires_behavioral_validation": True,
+        },
+        "limitations": [
+            "Static scanner signals are heuristics, not verified defects.",
+            "Removing a finding does not prove behavior is preserved or software is better.",
+            "No tests, benchmarks, or repository code were executed.",
+            "Only Python files covered by the current scanner were compared.",
+        ],
+        "safety": {
+            "input_repositories_modified": False,
+            "executes_repository_code": False,
+            "uses_network": False,
+            "writes_into_input_repositories": False,
+            "scan_complete": True,
+        },
+    }
+    import hashlib
+    import json
+    import uuid
+    from datetime import datetime, timezone
+
+    report["run_id"] = str(uuid.uuid4())
+    report["created_at"] = datetime.now(timezone.utc).isoformat()
+    data_home = Path(home).expanduser().resolve()
+    reports_home = data_home / "lab-runs"
+    reports_home.mkdir(parents=True, exist_ok=True)
+    report_path = reports_home / f"{report['run_id']}-static-comparison.json"
+    temporary_path = report_path.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(report_path)
+    report["report_file"] = str(report_path)
+    return report
