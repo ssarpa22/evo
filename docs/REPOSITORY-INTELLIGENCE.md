@@ -19,7 +19,7 @@ line number, short source excerpt, and SHA-256 digest of that excerpt. The
 repository fingerprint is computed from sorted relative paths and file hashes.
 The report is deterministic for an unchanged source tree.
 
-The first rules identify maintenance markers, broad exception handlers,
+Maintenance markers are detected only in Python comment tokens, not inside strings or docstrings. The first rules identify broad exception handlers,
 dynamic execution calls, subprocess calls with shell=True, mutable literal
 function defaults, long functions, and Python syntax errors.
 

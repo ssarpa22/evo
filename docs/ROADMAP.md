@@ -148,3 +148,16 @@
 ## Regla de progreso
 
 No avanzar por entusiasmo ni maquillar métricas. Cada fase debe dejar código probado, documentación coherente, límites conocidos y resultados reproducibles. El generador propone; el evaluador independiente decide; una persona conserva el control de integración.
+
+
+## Fase 3.6 — Investigación autónoma gobernada (EVO 2.2)
+
+- [x] Detectar TODO/FIXME/XXX únicamente en comentarios Python.
+- [x] Revalidar fragmento y SHA-256 contra el archivo actual antes de usar evidencia.
+- [x] Limitar contexto para Ollama y exigir citas `ruta.py:línea` verificables.
+- [x] Guardar fingerprints, hallazgos, borradores y decisiones en memoria JSONL hash-chained fuera del repositorio.
+- [x] Evitar generar propuestas duplicadas para un fingerprint ya investigado.
+- [x] Ejecutar loops de investigación acotados y reanudables por CLI.
+- [x] Mantener aprobación humana; sin edición, ejecución, merge ni deploy automáticos.
+
+**Aceptación:** requiere suite local completa y `evo release-check` aprobados en Windows/Linux con Python 3.12/3.13. La calidad de las propuestas de Qwen debe evaluarse con resultados reales, no inferirse de la validez JSON.

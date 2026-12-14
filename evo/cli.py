@@ -135,6 +135,30 @@ def build_parser() -> argparse.ArgumentParser:
     workflow_import = workflow_commands.add_parser("import", help="Import a verified workflow whose source records exist locally.")
     workflow_import.add_argument("--file", type=Path, required=True)
 
+    research_parser = commands.add_parser(
+        "research", help="Run bounded repository research and retain an auditable memory."
+    )
+    research_commands = research_parser.add_subparsers(dest="research_command", required=True)
+    def add_research_options(command):
+        command.add_argument("--root", type=Path, default=Path.cwd())
+        command.add_argument("--provider", choices=("mock", "ollama"), default="ollama")
+        command.add_argument("--model", default="qwen2.5:1.5b")
+        command.add_argument("--max-findings", type=int, default=8)
+        command.add_argument("--problem", default="Identify one high-value, measurable improvement supported by this repository evidence.")
+    research_run = research_commands.add_parser("run", help="Scan, verify evidence, and draft one proposal.")
+    add_research_options(research_run)
+    research_loop = research_commands.add_parser("loop", help="Repeat bounded scans without editing source code.")
+    add_research_options(research_loop)
+    research_loop.add_argument("--cycles", type=int, default=3)
+    research_loop.add_argument("--interval", type=int, default=60)
+    research_history_parser = research_commands.add_parser("history", help="Show the append-only research and decision history.")
+    research_history_parser.add_argument("--limit", type=int, default=20)
+    research_decide = research_commands.add_parser("decide", help="Record a human decision about a research draft.")
+    research_decide.add_argument("run_id")
+    research_decide.add_argument("decision", choices=("accept", "reject", "revise"))
+    research_decide.add_argument("--actor", required=True)
+    research_decide.add_argument("--rationale", required=True)
+
     commands.add_parser(
         "recover",
         help="Mark orphaned running cycles as interrupted (only when no cycle is active).",
@@ -415,6 +439,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
+
+    if args.command == "research":
+        from .research import (
+            record_decision, research_history, run_research_cycle, run_research_loop,
+        )
+        try:
+            if args.research_command == "run":
+                result = run_research_cycle(
+                    args.root, args.home, provider=args.provider, model=args.model,
+                    max_findings=args.max_findings, problem=args.problem,
+                )
+            elif args.research_command == "loop":
+                result = run_research_loop(
+                    args.root, args.home, cycles=args.cycles,
+                    interval_seconds=args.interval, provider=args.provider,
+                    model=args.model, max_findings=args.max_findings,
+                    problem=args.problem,
+                )
+            elif args.research_command == "history":
+                result = research_history(args.home, args.limit)
+            else:
+                result = record_decision(
+                    args.home, args.run_id, args.decision, args.actor, args.rationale,
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        except (OSError, ValueError, GenerationError, RuntimeError) as exc:
+            print(f"Research operation failed: {exc}", file=sys.stderr)
+            return 2
 
     store = Store(args.home / "evo.sqlite3")
 

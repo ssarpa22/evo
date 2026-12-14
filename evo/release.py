@@ -1,4 +1,4 @@
-"""Read-only release-readiness checks for EVO 2.1."""
+"""Read-only release-readiness checks for EVO 2.2."""
 from __future__ import annotations
 import sys
 import tempfile
@@ -17,6 +17,7 @@ from .measurement import MeasurementManifest, MeasurementRegistry, summarize_mea
 from .worker_runner import run_in_worker
 from .generation import MockProposalGenerator
 from .repository_scan import scan_repository
+from .research import ResearchMemory, record_decision, run_research_cycle
 import json
 
 
@@ -27,7 +28,7 @@ def run_release_check() -> dict[str, Any]:
     def record(name: str, passed: bool, detail: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
-    record("package_version", __version__ == "2.1.0", f"package version: {__version__}")
+    record("package_version", __version__ == "2.2.0", f"package version: {__version__}")
     record("python_version", sys.version_info >= (3, 12), f"Python {sys.version_info.major}.{sys.version_info.minor}")
     try:
         RunLimits()
@@ -157,8 +158,27 @@ def run_release_check() -> dict[str, Any]:
                "offline mock provider returns a validated inert proposal")
     except (TypeError, ValueError, RuntimeError) as exc:
         record("proposal_generation_contract", False, str(exc))
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-research-release-") as directory:
+            base = Path(directory)
+            repository = base / "source"
+            home = base / "memory"
+            repository.mkdir()
+            (repository / "probe.py").write_text("# TODO: verify research memory\n", encoding="utf-8")
+            first = run_research_cycle(repository, home, provider="mock")
+            second = run_research_cycle(repository, home, provider="mock")
+            record_decision(home, first["run_id"], "revise", "release-check",
+                            "Require a measurable validation baseline.")
+            events = ResearchMemory(home).events()
+            valid = (first["status"] == "draft" and second["status"] == "unchanged"
+                     and len(events) == 2 and events[1]["type"] == "decision"
+                     and first["verified_findings"] == 1)
+        record("evidence_research_memory", valid,
+               "verified repository evidence, duplicate suppression, and human decision ledger pass")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("evidence_research_memory", False, str(exc))
     return {
-        "release_version": "2.1.0",
+        "release_version": "2.2.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),
