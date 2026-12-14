@@ -16,9 +16,9 @@
 
 **Línea EVO 1.1–2.0 en desarrollo, en PRs apilados #15–#19:** workflows persistentes con auditoría hash-chained; manifiestos de medición y holdout de un solo uso; ejecución del benchmark interno en un proceso hijo con timeout; generación opcional de propuestas con Ollama local; y chequeo de release desde CLI. Estas mejoras todavía no están integradas en `main`; deben validarse y fusionarse en orden.
 
-## EVO 2.1 — Inteligencia del repositorio (en desarrollo)
+## EVO 2.2 — Investigación autónoma gobernada (en desarrollo)
 
-La rama de trabajo agrega un escáner estático, determinista y de solo lectura para Python. `evo repo scan --root .` produce hallazgos con regla, severidad, ruta, línea, fragmento y SHA-256 de evidencia, además de una huella del árbol inspeccionado. Tiene límites de archivos y bytes; excluye entornos virtuales, dependencias, cachés y artefactos. Los hallazgos son señales para investigar, no defectos confirmados. El escáner no ejecuta código, no usa red y no modifica el repositorio. Ver [Inteligencia del repositorio](docs/REPOSITORY-INTELLIGENCE.md).
+EVO 2.2 conecta el escáner estático con generación local basada en evidencia, memoria persistente y un loop de investigación acotado. Antes de enviar hallazgos a Ollama, vuelve a leer cada línea y comprueba su fragmento y SHA-256. El modelo recibe hasta ocho señales verificadas y debe citar al menos una referencia real `ruta.py:línea`; las citas inventadas o ausentes invalidan la propuesta. Un ledger JSONL fuera del repositorio conserva fingerprints, evidencia, borradores y decisiones humanas con una cadena SHA-256 verificable. El loop tiene un máximo de 25 ciclos y no repite una huella de repositorio ya investigada. No modifica código, no ejecuta propuestas ni aprueba, fusiona o despliega. Ver [ciclo de investigación](docs/RESEARCH-CYCLE.md).
 
 ## Qué puede hacer hoy
 
