@@ -228,8 +228,9 @@ Problem statement:
                 raise GenerationError(
                     "generated proposal did not cite any verified repository path:line reference"
                 )
-            import re
-            citations = re.findall(r"[A-Za-z0-9_./-]+\.py:\d+", cited_text)
-            if any(reference not in required_refs for reference in citations):
+            unmatched_text = cited_text
+            for reference in required_refs:
+                unmatched_text = unmatched_text.replace(reference, "")
+            if re.search(r"\.py:\d+", unmatched_text):
                 raise GenerationError("generated proposal contains an unverified path:line reference")
         return proposal
