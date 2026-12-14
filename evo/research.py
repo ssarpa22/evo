@@ -203,7 +203,8 @@ def run_research_cycle(
     proposal_payload = None
     refs: tuple[str, ...] = ()
     context, refs = _evidence_context(findings)
-    if findings:
+    scan_complete = report["inventory"]["files_skipped"] == 0
+    if findings and scan_complete:
         prior_decisions = memory.prior_decisions()
         lessons = [
             f'{item.get("decision")}: {item.get("rationale", "")[:180]}'
@@ -237,9 +238,12 @@ def run_research_cycle(
         "finding_count": report["finding_count"],
         "verified_findings": findings,
         "proposal": proposal_payload,
-        "provider": provider if findings else None,
-        "model": model if provider == "ollama" and findings else None,
-        "status": "draft" if proposal_payload else "no-evidence",
+        "provider": provider if proposal_payload else None,
+        "model": model if provider == "ollama" and proposal_payload else None,
+        "status": (
+            "draft" if proposal_payload else
+            "partial-scan" if not scan_complete else "no-evidence"
+        ),
     }
     memory.append(event)
     return {
@@ -248,6 +252,7 @@ def run_research_cycle(
         "repository_fingerprint": report["repository_fingerprint"],
         "finding_count": report["finding_count"],
         "verified_findings": len(findings),
+        "scan_complete": scan_complete,
         "evidence_refs": list(refs),
         "proposal": proposal_payload,
         "memory_file": str(memory.path),
