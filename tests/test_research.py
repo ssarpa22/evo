@@ -111,6 +111,20 @@ class ResearchCycleTests(unittest.TestCase):
             self.assertFalse(result["scan_complete"])
             self.assertIsNone(result["proposal"])
 
+    def test_new_skipped_file_invalidates_a_previously_complete_scan(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "sample.py").write_text("# TODO: inspect\n", encoding="utf-8")
+            home = root / "home"
+            first = run_research_cycle(repo, home, provider="mock")
+            self.assertEqual(first["status"], "draft")
+            (repo / "oversized.py").write_bytes(b"x" * 1_000_001)
+            second = run_research_cycle(repo, home, provider="mock")
+            self.assertEqual(second["status"], "partial-scan")
+            self.assertIsNone(second["proposal"])
+
     def test_decision_requires_existing_research_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "run not found"):
