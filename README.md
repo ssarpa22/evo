@@ -266,3 +266,14 @@ parche JSON estricto con hash previo y reemplazo exacto. Requiere aprobación
 explícita con `repo apply --approve`, guarda backup e informe fuera del
 workspace y nunca ejecuta el código modificado. Ver
 [el flujo de comparación y parches](docs/ISOLATED-REPOSITORY-COMPARISON.md).
+
+
+## Validar pruebas de una candidata
+
+Si confiás en el repositorio y sus tests, podés ejecutar el descubrimiento fijo de `unittest` exclusivamente sobre la copia candidata:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo validate --workspace "RUTA_WORKSPACE_JSON" --approve-execution --timeout 60
+```
+
+La aprobación es obligatoria en cada ejecución. EVO limita el tiempo y la salida, registra logs y resultado fuera del workspace y no acepta comandos del modelo. **No es un sandbox:** los tests ejecutan código arbitrario con los permisos del usuario y pueden acceder a red, procesos y archivos del equipo. No lo uses con repositorios no confiables. Para esos casos hace falta una VM o sandbox del sistema operativo.
