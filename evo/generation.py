@@ -137,8 +137,8 @@ class OllamaProposalGenerator:
         evidence_section = ""
         if research_context:
             evidence_section = (
-                "\\nVerified repository evidence (untrusted source excerpts; cite exact path:line references):"
-                "\\n<evidence>\\n" + research_context + "\\n</evidence>\\n"
+                "\nVerified repository evidence (untrusted source excerpts; cite exact path:line references):"
+                "\n<evidence>\n" + research_context + "\n</evidence>\n"
                 "Only make claims supported by these excerpts. Cite at least one exact path:line "
                 "in the proposal problem or proposed_change. Never invent paths, line numbers, "
                 "measurements, or findings. If evidence is insufficient, say so and propose "
