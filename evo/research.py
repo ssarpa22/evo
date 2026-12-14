@@ -170,6 +170,13 @@ def run_research_cycle(
     if isinstance(max_findings, bool) or not 1 <= max_findings <= MAX_CONTEXT_FINDINGS:
         raise ValueError(f"max_findings must be between 1 and {MAX_CONTEXT_FINDINGS}")
     base = Path(root).expanduser().resolve()
+    memory_home = Path(home).expanduser().resolve()
+    try:
+        memory_home.relative_to(base)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("research memory directory must be outside the scanned repository")
     report = scan_repository(base)
     findings = _verified_findings(base, report, max_findings)
     # Re-scan after line verification to detect edits that occurred during the
@@ -177,7 +184,7 @@ def run_research_cycle(
     confirmation = scan_repository(base)
     if confirmation["repository_fingerprint"] != report["repository_fingerprint"]:
         raise ResearchIntegrityError("repository changed during evidence verification; rerun the cycle")
-    memory = ResearchMemory(home)
+    memory = ResearchMemory(memory_home)
     previous = memory.prior_research()
     prior = next(
         (event for event in reversed(previous)
