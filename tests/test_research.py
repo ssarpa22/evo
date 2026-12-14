@@ -90,6 +90,15 @@ class ResearchCycleTests(unittest.TestCase):
             )
             self.assertEqual([item["status"] for item in results], ["draft", "unchanged"])
 
+    def test_memory_directory_must_be_outside_scanned_repository(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "sample.py").write_text("# TODO: inspect\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "outside the scanned repository"):
+                run_research_cycle(repo, repo / ".evo-memory", provider="mock")
+
     def test_decision_requires_existing_research_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "run not found"):
