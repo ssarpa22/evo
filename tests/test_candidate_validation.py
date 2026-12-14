@@ -68,9 +68,6 @@ class CandidateValidationTests(unittest.TestCase):
             kwargs["stderr"].write(b"")
             self.assertEqual(kwargs["cwd"], self.candidate)
             self.assertFalse(kwargs["shell"])
-            self.assertEqual(command[-6:], [
-                "-m", "unittest", "discover", "-s", "tests", "-t", ".",
-            ][-6:]) if False else None
             self.assertEqual(command[2:7], ["-m", "unittest", "discover", "-s", "tests"])
             self.assertEqual(command[7:], ["-t", ".", "-v"])
             return _Process(0)
