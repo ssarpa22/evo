@@ -64,7 +64,8 @@ def validate_candidate_tests(
         raise ValueError("baseline and candidate must be separate existing directories")
     if candidate.parent != baseline.parent:
         raise ValueError("baseline and candidate must be sibling workspace directories")
-    if (source_root in (candidate, baseline) or source_root in candidate.parents\n            or candidate in source_root.parents or baseline in source_root.parents):
+    if (source_root in (candidate, baseline) or source_root in candidate.parents
+            or candidate in source_root.parents or baseline in source_root.parents):
         raise ValueError("source repository must remain separate from candidate")
     for protected in (source_root, baseline, candidate):
         if data_home == protected or protected in data_home.parents:
@@ -128,6 +129,8 @@ def validate_candidate_tests(
             return_code = process.wait()
         stdout_file.flush()
         stderr_file.flush()
+        if stdout_file.tell() + stderr_file.tell() > MAX_OUTPUT_BYTES and termination_reason is None:
+            termination_reason = "output_limit_exceeded"
         stdout_file.seek(0)
         stderr_file.seek(0)
         stdout_text = stdout_file.read(MAX_OUTPUT_BYTES + 1).decode("utf-8", errors="replace")[-MAX_OUTPUT_BYTES:]
