@@ -57,9 +57,14 @@ def validate_candidate_tests(
     source = manifest.get("source")
     if not isinstance(workspace, dict) or not isinstance(source, dict):
         raise ValueError("workspace manifest is missing source or workspace paths")
-    baseline = Path(workspace.get("baseline", "")).expanduser().resolve()
-    candidate = Path(workspace.get("candidate", "")).expanduser().resolve()
-    source_root = Path(source.get("path", "")).expanduser().resolve()
+    baseline_raw = workspace.get("baseline")
+    candidate_raw = workspace.get("candidate")
+    source_raw = source.get("path")
+    if not all(isinstance(value, str) and value.strip() for value in (baseline_raw, candidate_raw, source_raw)):
+        raise ValueError("workspace manifest paths must be non-empty strings")
+    baseline = Path(baseline_raw).expanduser().resolve()
+    candidate = Path(candidate_raw).expanduser().resolve()
+    source_root = Path(source_raw).expanduser().resolve()
     if not baseline.is_dir() or not candidate.is_dir() or baseline == candidate:
         raise ValueError("baseline and candidate must be separate existing directories")
     if candidate.parent != baseline.parent:
