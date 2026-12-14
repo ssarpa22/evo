@@ -227,3 +227,21 @@ Los puntajes no miden inteligencia, calidad general de software ni éxito comerc
 - Ollama, cuando se integre, será opcional y local; no se expondrá a la red.
 
 **EVO no debe afirmar que mejoró: debe demostrarlo.**
+
+
+## Comparar una versión base con una candidata
+
+EVO puede comparar dos copias del repositorio con el mismo escáner estático:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo compare --baseline .\baseline --candidate .\candidate
+```
+
+El informe incluye fingerprints, inventario, hallazgos agregados/eliminados y
+cambios en señales de error/advertencia. Se guarda en
+`%LOCALAPPDATA%\EVO\lab-runs` (o en la carpeta indicada por `--home`).
+Ambos escaneos deben ser completos. No se ejecuta código ni se modifican las
+carpetas de entrada. Una reducción de señales estáticas no prueba que el
+comportamiento se conserve ni que el programa sea más rápido; el informe
+marca explícitamente la validación conductual como pendiente.
+
