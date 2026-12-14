@@ -36,6 +36,24 @@ proposal-driven command execution. A future behavioral runner needs a separately
 reviewed OS-level sandbox and explicit human authorization.
 
 
+## Draft a patch with local Ollama
+
+A draft can be generated from a candidate-relative Python path and a verified
+line number. The model receives a bounded excerpt around that line, the exact
+candidate file digest, and a narrowly scoped problem statement:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo repo draft-patch --workspace "PATH_TO_WORKSPACE_JSON" --path "evo/module.py" --line 77 --problem "Handle the expected exception without swallowing unexpected failures."
+```
+
+The command uses only a numeric-loopback Ollama endpoint. It validates the
+returned schema, fixed target path and digest, exact single occurrence of the
+old text within the evidence window, and Python syntax after replacement.
+The generated JSON is stored outside the workspace under `--home\\lab-runs`.
+It does not modify source, baseline, or candidate. The draft must be reviewed
+before passing it to the separate `repo apply --approve` command below.
+A syntax-valid patch is not proof of behavioral correctness.
+
 ## Apply one approved change to the candidate
 
 EVO accepts a deliberately small JSON patch format. It is not a diff parser and
