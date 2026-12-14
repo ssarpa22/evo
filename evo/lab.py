@@ -122,6 +122,13 @@ def compare_repository_snapshots(
         raise ValueError("baseline and candidate must be different directories")
     if baseline_path in candidate_path.parents or candidate_path in baseline_path.parents:
         raise ValueError("baseline and candidate directories must not contain one another")
+    data_home = Path(home).expanduser().resolve()
+    for source_root in (baseline_path, candidate_path):
+        try:
+            data_home.relative_to(source_root)
+        except ValueError:
+            continue
+        raise ValueError("EVO data home must be outside both input repositories")
 
     baseline = scan_repository(baseline_path)
     candidate = scan_repository(candidate_path)
@@ -221,7 +228,6 @@ def compare_repository_snapshots(
 
     report["run_id"] = str(uuid.uuid4())
     report["created_at"] = datetime.now(timezone.utc).isoformat()
-    data_home = Path(home).expanduser().resolve()
     reports_home = data_home / "lab-runs"
     reports_home.mkdir(parents=True, exist_ok=True)
     report_path = reports_home / f"{report['run_id']}-static-comparison.json"
