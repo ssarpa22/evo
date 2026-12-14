@@ -20,6 +20,7 @@ from .ollama import get_ollama_status
 from .proposals import MAX_PROPOSAL_BYTES, parse_proposal_json
 from .workflow_repository import WorkflowRepository
 from .generation import GenerationError, MockProposalGenerator, OllamaProposalGenerator
+from .repository_scan import RepositoryScanError, scan_repository
 
 
 def default_home() -> Path:
@@ -46,6 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("init", help="Create the local database and initialize EVO.")
     commands.add_parser("doctor", help="Check Python, storage, and local Ollama availability.")
     commands.add_parser("release-check", help="Run read-only local release contract checks; no database initialization required.")
+
+    repo_parser = commands.add_parser("repo", help="Inspect a source repository without executing or modifying it.")
+    repo_commands = repo_parser.add_subparsers(dest="repo_command", required=True)
+    scan_parser = repo_commands.add_parser("scan", help="Produce deterministic, line-level Python repository evidence.")
+    scan_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect (default: current directory).")
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
     cycle_parser.add_argument("--count", type=int, default=1, help="Number of cycles (1-1000).")
@@ -400,6 +406,16 @@ def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "repo" and args.repo_command == "scan":
+        try:
+            report = scan_repository(args.root)
+        except (OSError, RepositoryScanError) as exc:
+            print(f"Repository scan failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
     store = Store(args.home / "evo.sqlite3")
 
     if args.command == "proposal" and args.proposal_command == "generate":

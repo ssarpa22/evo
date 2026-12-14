@@ -43,6 +43,10 @@ No implementado. Debe crear worktrees desechables, permitir solo rutas/comandos 
 
 Ollama hoy solo tiene un health check a `/api/tags`; no implementa generación. La integración futura debe ser opcional, local, con timeout, límites de tokens/contexto y validación estricta de salida. No habilitar herramientas ni ejecución de comandos del modelo.
 
+### 2.8 Inteligencia del repositorio (EVO 2.1)
+
+El escáner estático recorre únicamente archivos Python dentro de límites explícitos. Produce un informe determinista con huella del repositorio y hallazgos que incluyen regla, severidad, ruta, línea, fragmento y digest SHA-256. Sus reglas iniciales detectan marcadores de mantenimiento, handlers de excepción amplios, primitivas eval/exec, subprocess con shell=True, defaults mutables, funciones extensas y errores de sintaxis. Son señales, no veredictos. El comando es read-only y no inicializa la base de datos. El modelo local todavía no recibe ni interpreta automáticamente estos informes: esa será una etapa posterior con validación de referencias y claims.
+
 ## 3. Flujo de datos
 
 ```text

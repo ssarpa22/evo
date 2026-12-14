@@ -63,6 +63,20 @@
 
 **Límite:** la rúbrica actual es léxica; no verifica semántica, hechos, causalidad ni seguridad. `experiment_candidate` solo indica prioridad para revisión humana. Las decisiones registradas no cambian estados ni autorizan ejecución.
 
+## Fase 3.5 — Inteligencia del repositorio (EVO 2.1)
+
+- [x] Escaneo estático de Python con límites de archivos y bytes.
+- [x] Hallazgos deterministas con ruta, línea, fragmento y SHA-256.
+- [x] Huella estable del repositorio y orden de salida determinista.
+- [x] Excluir entornos virtuales, dependencias, cachés y symlinks.
+- [x] CLI read-only que no inicializa SQLite.
+- [ ] Ejecutar el escáner sobre el repositorio real en Windows y Ubuntu.
+- [ ] Validar falsos positivos y calidad de cada regla.
+- [ ] Convertir hallazgos verificados en contexto acotado para generación local.
+- [ ] Exigir que cada claim generado cite evidencia presente y vigente.
+
+**Aceptación:** el escáner produce evidencia reproducible; ninguna propuesta se genera a partir de hallazgos sin referencias verificables.
+
 ## Fase 4 — Generación y mejora del proceso
 
 - [ ] Implementar generador mock determinista.
