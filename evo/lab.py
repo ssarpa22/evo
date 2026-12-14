@@ -276,6 +276,7 @@ def prepare_repository_workspace(
     change aborts and removes the staging workspace.
     """
     import fnmatch
+    import hashlib
     import os
     import shutil
     import uuid
