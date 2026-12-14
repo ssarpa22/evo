@@ -182,3 +182,96 @@ def validate_candidate_tests(
     temporary.replace(report_path)
     report["report_file"] = str(report_path)
     return report
+
+
+
+def validate_workspace_pair(
+    workspace_manifest: str,
+    home: str,
+    *,
+    approved: bool = False,
+    timeout_seconds: float = 60.0,
+) -> dict[str, Any]:
+    """Run the same fixed unittest command against baseline and candidate.
+
+    This is a paired pass/fail comparison, not proof of performance or quality
+    improvement. Both runs execute repository-controlled tests with user rights.
+    """
+    if approved is not True:
+        raise ValueError("paired test execution requires explicit --approve-execution")
+
+    manifest_path = Path(workspace_manifest).expanduser().resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != "1.0":
+        raise ValueError("invalid workspace manifest")
+    workspace = manifest.get("workspace")
+    if not isinstance(workspace, dict):
+        raise ValueError("workspace manifest is missing workspace paths")
+    baseline = workspace.get("baseline")
+    candidate = workspace.get("candidate")
+    if not isinstance(baseline, str) or not isinstance(candidate, str):
+        raise ValueError("workspace manifest is missing baseline or candidate paths")
+
+    with tempfile.TemporaryDirectory(prefix="evo-paired-validation-") as temp_dir:
+        pair_manifest = Path(temp_dir) / "workspace.json"
+        pair_data = json.loads(json.dumps(manifest))
+        pair_data["workspace"] = dict(workspace)
+        pair_data["workspace"]["baseline"], pair_data["workspace"]["candidate"] = candidate, baseline
+        pair_manifest.write_text(json.dumps(pair_data), encoding="utf-8")
+        baseline_result = validate_candidate_tests(
+            str(pair_manifest), home, approved=True, timeout_seconds=timeout_seconds
+        )
+
+        pair_data["workspace"]["baseline"], pair_data["workspace"]["candidate"] = baseline, candidate
+        pair_manifest.write_text(json.dumps(pair_data), encoding="utf-8")
+        candidate_result = validate_candidate_tests(
+            str(pair_manifest), home, approved=True, timeout_seconds=timeout_seconds
+        )
+
+    baseline_status = baseline_result["status"]
+    candidate_status = candidate_result["status"]
+    if baseline_status == "passed" and candidate_status == "passed":
+        assessment = "both_passed"
+    elif baseline_status == "passed" and candidate_status == "failed":
+        assessment = "candidate_regression"
+    elif baseline_status == "failed" and candidate_status == "passed":
+        assessment = "candidate_only_passes"
+    elif baseline_status == "failed" and candidate_status == "failed":
+        assessment = "both_failed"
+    else:
+        assessment = "inconclusive"
+
+    run_id = str(uuid.uuid4())
+    report = {
+        "schema_version": "1.0",
+        "run_id": run_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "assessment": assessment,
+        "baseline": {
+            "status": baseline_status,
+            "return_code": baseline_result["return_code"],
+            "elapsed_seconds": baseline_result["elapsed_seconds"],
+            "report_file": baseline_result["report_file"],
+        },
+        "candidate": {
+            "status": candidate_status,
+            "return_code": candidate_result["return_code"],
+            "elapsed_seconds": candidate_result["elapsed_seconds"],
+            "report_file": candidate_result["report_file"],
+        },
+        "same_validation_protocol": True,
+        "explicit_human_execution_approval": True,
+        "interpretation": (
+            "Pass/fail comparison only. Passing tests does not establish that a change "
+            "is useful, correct, faster, or secure; inspect diffs and test coverage."
+        ),
+        "os_sandbox": False,
+    }
+    reports_home = Path(home).expanduser().resolve() / "lab-runs"
+    reports_home.mkdir(parents=True, exist_ok=True)
+    report_path = reports_home / f"{run_id}-paired-tests.json"
+    temporary = report_path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(report_path)
+    report["report_file"] = str(report_path)
+    return report
