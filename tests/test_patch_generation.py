@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from evo.patch_generation import draft_candidate_patch
+from evo.patch_generation import draft_candidate_patch, draft_best_opportunity_patch
 from evo.generation import GenerationError
 
 
@@ -116,6 +116,40 @@ class CandidatePatchDraftTests(unittest.TestCase):
                     str(self.home), model="qwen2.5:1.5b",
                 )
             opener.assert_not_called()
+
+
+class AutomaticOpportunityDraftTests(CandidatePatchDraftTests):
+    def test_selects_highest_ranked_candidate_opportunity(self):
+        report = {"inventory": {"files_skipped": 0}, "findings": []}
+        ranked = {"opportunities": [{
+            "priority_score": 42,
+            "priority": "high",
+            "category": "correctness",
+            "title": "Fix a verified issue",
+            "rule_id": "mutable-default",
+            "evidence_ref": "sample.py:2",
+            "recommended_validation": "Add a regression test.",
+        }]}
+        expected = {"status": "draft", "patch_file": "draft.json"}
+        with patch("evo.repository_scan.scan_repository", return_value=report), \
+             patch("evo.opportunities.prioritize_findings", return_value=ranked), \
+             patch("evo.patch_generation.draft_candidate_patch", return_value=expected) as draft:
+            result = draft_best_opportunity_patch(
+                str(self.manifest), str(self.home), model="qwen2.5:1.5b"
+            )
+        self.assertEqual(result["selected_opportunity"]["rule_id"], "mutable-default")
+        self.assertEqual(result["selection"], "highest-ranked eligible finding from a fresh complete candidate scan")
+        self.assertEqual(draft.call_args.args[1:4], ("sample.py", 2, "Fix a verified issue. Rule: mutable-default. Suggested validation: Add a regression test."))
+
+    def test_refuses_incomplete_candidate_scan(self):
+        report = {"inventory": {"files_skipped": 1}, "findings": []}
+        with patch("evo.repository_scan.scan_repository", return_value=report), \
+             patch("evo.patch_generation.draft_candidate_patch") as draft:
+            with self.assertRaisesRegex(ValueError, "scan is incomplete"):
+                draft_best_opportunity_patch(
+                    str(self.manifest), str(self.home), model="qwen2.5:1.5b"
+                )
+            draft.assert_not_called()
 
 
 if __name__ == "__main__":
