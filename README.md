@@ -277,3 +277,14 @@ Si confiás en el repositorio y sus tests, podés ejecutar el descubrimiento fij
 ```
 
 La aprobación es obligatoria en cada ejecución. EVO limita el tiempo y la salida, registra logs y resultado fuera del workspace y no acepta comandos del modelo. **No es un sandbox:** los tests ejecutan código arbitrario con los permisos del usuario y pueden acceder a red, procesos y archivos del equipo. No lo uses con repositorios no confiables. Para esos casos hace falta una VM o sandbox del sistema operativo.
+
+
+### Comparar tests entre baseline y candidata
+
+Después de preparar el workspace, el comando \`repo validate-pair\` ejecuta el mismo descubrimiento \`unittest\` en ambas copias y guarda un informe comparativo. Requiere aprobación explícita:
+
+\`\`\`powershell
+python -m evo repo validate-pair --workspace RUTA\\workspace.json --approve-execution
+\`\`\`
+
+El timeout se aplica por copia. El resultado solo compara pass/fail; no demuestra mejora funcional ni de rendimiento. Los tests del repositorio se ejecutan con los permisos del usuario: **no es un sandbox del sistema operativo**. Usalo únicamente con repositorios confiables.
