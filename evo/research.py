@@ -15,6 +15,7 @@ from typing import Any
 
 from .generation import MockProposalGenerator, OllamaProposalGenerator
 from .repository_scan import scan_repository
+from .opportunities import prioritize_findings
 
 MAX_CONTEXT_FINDINGS = 8
 MAX_CONTEXT_CHARS = 5_000
@@ -185,6 +186,7 @@ def run_research_cycle(
     else:
         raise ValueError("research memory directory must be outside the scanned repository")
     report = scan_repository(base)
+    opportunities = prioritize_findings(report, limit=max_findings)["opportunities"]
     findings = _verified_findings(base, report, max_findings)
     # Re-scan after line verification to detect edits that occurred during the
     # evidence read. Never generate from a mixed repository snapshot.
@@ -209,6 +211,7 @@ def run_research_cycle(
             "repository_fingerprint": report["repository_fingerprint"],
             "verified_findings": len(findings),
             "proposal": prior.get("proposal"),
+            "opportunities": prior.get("opportunities", opportunities),
             "message": "This exact repository fingerprint was already researched; no duplicate proposal generated.",
         }
 
@@ -249,6 +252,7 @@ def run_research_cycle(
         "scanner_version": report["scanner_version"],
         "finding_count": report["finding_count"],
         "verified_findings": findings,
+        "opportunities": opportunities,
         "proposal": proposal_payload,
         "provider": provider if proposal_payload else None,
         "model": model if provider == "ollama" and proposal_payload else None,
@@ -266,6 +270,7 @@ def run_research_cycle(
         "verified_findings": len(findings),
         "scan_complete": scan_complete,
         "evidence_refs": list(refs),
+        "opportunities": opportunities,
         "proposal": proposal_payload,
         "memory_file": str(memory.path),
         "safety": {
