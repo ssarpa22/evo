@@ -104,6 +104,15 @@ def build_parser() -> argparse.ArgumentParser:
     validate_pair_parser.add_argument("--approve-execution", action="store_true", help="Explicitly authorize executing both test suites.")
     validate_pair_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit per snapshot (1-120 seconds).")
 
+    experiment_parser = repo_commands.add_parser(
+        "experiment", help="Apply a reviewed patch to candidate, then compare static signals and paired tests."
+    )
+    experiment_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    experiment_parser.add_argument("--patch", type=Path, required=True, help="Reviewed patch JSON from draft-patch or draft-opportunity.")
+    experiment_parser.add_argument("--approve-patch", action="store_true", help="Explicitly approve applying this patch to candidate.")
+    experiment_parser.add_argument("--approve-execution", action="store_true", help="Explicitly approve running baseline and candidate tests.")
+    experiment_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit per snapshot (1-120 seconds).")
+
 
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
@@ -506,6 +515,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
+
+    if args.command == "repo" and args.repo_command == "experiment":
+        from .experiment import run_candidate_experiment
+        try:
+            result = run_candidate_experiment(
+                str(args.workspace), str(args.patch), str(args.home),
+                approve_patch=args.approve_patch,
+                approve_execution=args.approve_execution,
+                timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
+            print(f"Candidate experiment rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["assessment"] in {"both_passed", "candidate_only_passes"} else 1
 
     if args.command == "repo" and args.repo_command == "validate-pair":
         from .candidate_validation import validate_workspace_pair
