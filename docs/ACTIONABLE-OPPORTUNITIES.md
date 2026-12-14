@@ -1,0 +1,29 @@
+# EVO 2.3 — Actionable repository opportunities
+
+EVO 2.3 adds a deterministic triage layer on top of the read-only repository
+scanner. It turns static findings into ranked review cards with source
+references, categories, and a suggested validation step.
+
+## Run
+
+From the repository root:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo repo opportunities --root . --limit 20
+```
+
+The command returns JSON containing the repository fingerprint, ranked
+opportunities, exact `path:line` evidence references, and a validation
+suggestion for each item. Security-sensitive and correctness signals rank
+ahead of maintainability markers. Duplicate findings are removed.
+
+## Interpretation and safety
+
+The score is a deterministic triage heuristic, not a probability, severity
+verdict, or proof of a defect. A high-ranked item still requires source review,
+a reproducible test, and a measurable baseline. Unknown scanner rules receive
+a conservative low-priority fallback.
+
+The command reuses the bounded scanner and does not initialize SQLite, invoke
+Ollama, execute repository code, or write into the scanned repository. It is
+useful offline and on modest hardware.
