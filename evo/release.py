@@ -8,7 +8,8 @@ from typing import Any
 from . import __version__
 from .evidence import EvidencePolicy, evaluate_paired_evidence
 from .knowledge import EvidenceLedger
-from .lab import LabRequest, RunLimits, compare_repository_snapshots
+from .lab import LabRequest, RunLimits, compare_repository_snapshots, prepare_repository_workspace
+from .candidate_patch import apply_candidate_patch
 from .workflow import Workflow
 from .db import Store
 from .proposals import parse_proposal_json
@@ -19,6 +20,7 @@ from .generation import MockProposalGenerator
 from .repository_scan import scan_repository
 from .research import ResearchMemory, record_decision, run_research_cycle
 import json
+import hashlib
 
 
 def run_release_check() -> dict[str, Any]:
@@ -214,6 +216,49 @@ def run_release_check() -> dict[str, Any]:
                "complete baseline/candidate static comparison persists without executing source")
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         record("isolated_repository_comparison", False, str(exc))
+
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-candidate-patch-release-") as directory:
+            root = Path(directory)
+            source = root / "source"
+            home = root / "home"
+            source.mkdir()
+            original = "def probe():\\n    return 1\\n"
+            (source / "probe.py").write_text(original, encoding="utf-8")
+            workspace = prepare_repository_workspace(str(source), str(home))
+            candidate_file = Path(workspace["workspace"]["candidate"]) / "probe.py"
+            patch_file = root / "patch.json"
+            patch_file.write_text(json.dumps({
+                "schema_version": "1.0",
+                "path": "probe.py",
+                "expected_sha256": hashlib.sha256(candidate_file.read_bytes()).hexdigest(),
+                "old_text": "return 1",
+                "new_text": "return 2",
+            }), encoding="utf-8")
+            try:
+                apply_candidate_patch(
+                    workspace["manifest_file"], str(patch_file), str(home), approved=False
+                )
+            except ValueError:
+                approval_required = True
+            else:
+                approval_required = False
+            result = apply_candidate_patch(
+                workspace["manifest_file"], str(patch_file), str(home), approved=True
+            )
+            valid = (
+                approval_required
+                and result["status"] == "applied_to_candidate"
+                and "return 2" in candidate_file.read_text(encoding="utf-8")
+                and (Path(workspace["workspace"]["baseline"]) / "probe.py").read_text(encoding="utf-8") == original
+                and (source / "probe.py").read_text(encoding="utf-8") == original
+                and Path(result["backup_file"]).is_file()
+            )
+        record("human_approved_candidate_patch", valid,
+               "exact SHA-256 guarded edit changes candidate only after explicit approval and keeps backup")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("human_approved_candidate_patch", False, str(exc))
 
     return {
         "release_version": "2.3.0",
