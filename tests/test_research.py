@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from evo.research import (
@@ -63,6 +64,13 @@ class ResearchCycleTests(unittest.TestCase):
             path.write_text(json.dumps(row) + "\n", encoding="utf-8")
             with self.assertRaises(ResearchIntegrityError):
                 memory.events()
+
+    def test_memory_write_respects_byte_limit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            memory = ResearchMemory(temporary)
+            with patch("evo.research.MAX_MEMORY_BYTES", 1):
+                with self.assertRaisesRegex(ResearchIntegrityError, "would exceed"):
+                    memory.append({"type": "research", "run_id": "too-large"})
 
     def test_evidence_is_not_reused_after_source_line_changes(self):
         from evo.research import _verified_findings
