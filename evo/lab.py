@@ -232,10 +232,10 @@ def compare_repository_snapshots(
     reports_home.mkdir(parents=True, exist_ok=True)
     report_path = reports_home / f"{report['run_id']}-static-comparison.json"
     temporary_path = report_path.with_suffix(".json.tmp")
+    report["report_file"] = str(report_path)
     temporary_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     temporary_path.replace(report_path)
-    report["report_file"] = str(report_path)
     return report
