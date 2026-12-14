@@ -8,7 +8,7 @@ from typing import Any
 from . import __version__
 from .evidence import EvidencePolicy, evaluate_paired_evidence
 from .knowledge import EvidenceLedger
-from .lab import LabRequest, RunLimits
+from .lab import LabRequest, RunLimits, compare_repository_snapshots
 from .workflow import Workflow
 from .db import Store
 from .proposals import parse_proposal_json
@@ -195,6 +195,26 @@ def run_release_check() -> dict[str, Any]:
                "deterministic ranking prioritizes higher-risk evidence without execution")
     except (TypeError, ValueError, RuntimeError) as exc:
         record("actionable_opportunity_triage", False, str(exc))
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="evo-repository-compare-release-") as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            home = root / "home"
+            baseline.mkdir()
+            candidate.mkdir()
+            (baseline / "probe.py").write_text("def probe(value=[]):\\n    return value\\n", encoding="utf-8")
+            (candidate / "probe.py").write_text("def probe(value=None):\\n    return [] if value is None else value\\n", encoding="utf-8")
+            comparison = compare_repository_snapshots(str(baseline), str(candidate), str(home))
+            valid = (comparison["assessment"]["static_candidate_looks_better"]
+                     and not comparison["assessment"]["behavioral_improvement_proven"]
+                     and not comparison["safety"]["input_repositories_modified"])
+        record("isolated_repository_comparison", valid,
+               "complete baseline/candidate static comparison persists without executing source")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("isolated_repository_comparison", False, str(exc))
+
     return {
         "release_version": "2.3.0",
         "ready": all(item["passed"] for item in checks),
