@@ -25,7 +25,7 @@ class ResearchCliTests(unittest.TestCase):
             payload = json.loads(output.getvalue())
             self.assertEqual(result, 0)
             self.assertEqual(payload["status"], "draft")
-            self.assertGreater(payload["opportunities"], [])
+            self.assertTrue(payload["opportunities"])
             self.assertEqual(payload["opportunities"][0]["status"], "unverified-signal")
             self.assertTrue((home / "research-memory.jsonl").exists())
             self.assertFalse((home / "evo.sqlite3").exists())
