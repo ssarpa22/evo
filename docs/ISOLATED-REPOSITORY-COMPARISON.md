@@ -96,3 +96,14 @@ EVO can invoke one fixed Python unittest-discovery command against the candidate
 The runner uses the current Python interpreter, `-I`, a reduced environment, no shell, a wall-time limit (1–120 seconds), and a combined output limit. It stores the command, exit code, duration, bounded logs, and safety metadata under `--home\lab-runs`. A nonzero test exit, timeout, or output overflow is reported as a failed validation. It does not run a command supplied by the model.
 
 **Important security boundary:** test files and imported candidate modules are arbitrary repository code. They run with the current user's OS permissions. This runner does not block network access, subprocess creation, or filesystem access, and is not an OS sandbox. Use it only for repositories and tests you trust. The original source and baseline are not intentionally edited by EVO, but test code itself may attempt to access host resources. The explicit `--approve-execution` flag is required every time. For untrusted repositories, do not use this runner; use a separately configured OS sandbox or VM.
+
+
+## Run one complete reviewed candidate experiment
+
+After creating a workspace and drafting/reviewing a patch, one command can apply it to the candidate, compare static scanner signals, run the same unittest protocol against baseline and candidate, and persist a combined report:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo experiment --workspace "PATH_TO_WORKSPACE_JSON" --patch "PATH_TO_REVIEWED_PATCH.json" --approve-patch --approve-execution --timeout 60
+```
+
+Both approval flags are mandatory. The patch is applied only to the candidate and backed up. Baseline and original source are not modified by EVO. Tests execute arbitrary repository code with the user's OS permissions; this is **not an OS sandbox**. Use only with trusted repositories. A failed candidate remains in the workspace for inspection; EVO does not automatically roll back, merge, or deploy. The combined report is saved under `--home\lab-runs`.
