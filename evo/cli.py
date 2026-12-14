@@ -55,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     opportunities_parser = repo_commands.add_parser("opportunities", help="Rank actionable, evidence-linked repository review opportunities.")
     opportunities_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect.")
     opportunities_parser.add_argument("--limit", type=int, default=20, help="Maximum opportunities to return (1-100).")
+    prepare_parser = repo_commands.add_parser(
+        "prepare", help="Create verified baseline and editable candidate snapshots."
+    )
+    prepare_parser.add_argument("--root", type=Path, default=Path.cwd())
+
     compare_parser = repo_commands.add_parser(
         "compare", help="Compare static evidence between baseline and candidate snapshots."
     )
@@ -439,6 +444,16 @@ def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "repo" and args.repo_command == "prepare":
+        from .lab import prepare_repository_workspace
+        try:
+            result = prepare_repository_workspace(str(args.root), str(args.home))
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Workspace preparation failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
 
     if args.command == "repo" and args.repo_command == "compare":
         from .lab import compare_repository_snapshots
