@@ -231,10 +231,17 @@ Los puntajes no miden inteligencia, calidad general de software ni éxito comerc
 
 ## Comparar una versión base con una candidata
 
-EVO puede comparar dos copias del repositorio con el mismo escáner estático:
+EVO puede preparar dos copias verificadas del repositorio y compararlas:
 
 ```powershell
-.\.venv\Scripts\python.exe -m evo repo compare --baseline .\baseline --candidate .\candidate
+.\.venv\Scripts\python.exe -m evo repo prepare --root .
+```
+
+El comando devuelve las rutas de `baseline` y `candidate`. Editá solamente
+la copia candidata y compará ambas:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo compare --baseline "RUTA_BASELINE" --candidate "RUTA_CANDIDATE"
 ```
 
 El informe incluye fingerprints, inventario, hallazgos agregados/eliminados y
