@@ -59,6 +59,20 @@ class RepositorySnapshotComparisonTests(unittest.TestCase):
             self.assertEqual(payload["comparison_type"], "static_repository_evidence")
             self.assertTrue(Path(payload["report_file"]).is_file())
 
+
+    def test_file_deletion_cannot_be_counted_as_static_improvement(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            baseline.mkdir()
+            candidate.mkdir()
+            (baseline / "risky.py").write_text("def f(value=[]):\\n    return value\\n", encoding="utf-8")
+            report = compare_repository_snapshots(str(baseline), str(candidate), str(root / "home"))
+            self.assertFalse(report["assessment"]["same_python_file_inventory"])
+            self.assertFalse(report["assessment"]["static_candidate_looks_better"])
+            self.assertEqual(report["delta"]["python_files_removed"], ["risky.py"])
+
     def test_rejects_same_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "different"):
