@@ -181,3 +181,12 @@ No avanzar por entusiasmo ni maquillar métricas. Cada fase debe dejar código p
 - [ ] Evaluar utilidad real de las prioridades sobre repositorios de tamaño medio.
 
 **Aceptación:** el usuario obtiene una lista ordenada de oportunidades que puede revisar y validar, sin confundir señales estáticas con defectos confirmados.
+
+
+## Registro de validación local — 14-12-2026
+
+En Windows, el usuario informó que la suite completa y `evo release-check` finalizaron correctamente (15/15 controles). También validó por separado 10 tests de generación de parches y 7 tests del runner/validación pareada; la ayuda de `repo experiment` respondió correctamente.
+
+Se preparó un workspace real desde un repositorio de validación: 98 archivos copiados, baseline y candidate separados y comprobación de que el repositorio fuente no fue modificado. Esto valida la preparación, no la calidad de una mejora.
+
+**Pendiente para demostrar valor real:** ejecutar `repo draft-opportunity` sobre ese workspace, revisar manualmente el parche propuesto por Qwen y, solo si es correcto, autorizar un experimento con `--approve-patch --approve-execution`. No hay todavía un resultado de mejora real que pueda declararse. La validación Windows/Linux con Python 3.12/3.13 en CI sigue pendiente.
