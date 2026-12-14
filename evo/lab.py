@@ -432,7 +432,7 @@ def prepare_repository_workspace(
     }
     temporary_report = report_path.with_suffix(".json.tmp")
     temporary_report.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     temporary_report.replace(report_path)
