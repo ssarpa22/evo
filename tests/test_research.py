@@ -64,6 +64,32 @@ class ResearchCycleTests(unittest.TestCase):
             with self.assertRaises(ResearchIntegrityError):
                 memory.events()
 
+    def test_evidence_is_not_reused_after_source_line_changes(self):
+        from evo.research import _verified_findings
+        from evo.repository_scan import scan_repository
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "sample.py"
+            source.write_text("# TODO: original evidence\n", encoding="utf-8")
+            report = scan_repository(root)
+            source.write_text("# TODO: changed evidence\n", encoding="utf-8")
+            self.assertEqual(_verified_findings(root, report, 8), [])
+
+    def test_research_loop_deduplicates_unchanged_repository(self):
+        from evo.research import run_research_loop
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "sample.py").write_text("# TODO: inspect\n", encoding="utf-8")
+            results = run_research_loop(
+                repo, root / "home", cycles=2, interval_seconds=0,
+                provider="mock", model=None, max_findings=8, problem="Investigate.",
+            )
+            self.assertEqual([item["status"] for item in results], ["draft", "unchanged"])
+
     def test_decision_requires_existing_research_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "run not found"):
