@@ -83,3 +83,16 @@ and original source are not changed. Only one file replacement is accepted per
 patch document. This is a controlled candidate edit, not a sandbox; code is
 not executed. Run the static comparison afterward, then perform tests manually
 in a separately controlled environment.
+
+
+## Run candidate unittest suite with explicit approval
+
+EVO can invoke one fixed Python unittest-discovery command against the candidate copy. This is opt-in and never happens during patch drafting or static compare:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo validate --workspace "PATH_TO_WORKSPACE_JSON" --approve-execution --timeout 60
+```
+
+The runner uses the current Python interpreter, `-I`, a reduced environment, no shell, a wall-time limit (1–120 seconds), and a combined output limit. It stores the command, exit code, duration, bounded logs, and safety metadata under `--home\lab-runs`. A nonzero test exit, timeout, or output overflow is reported as a failed validation. It does not run a command supplied by the model.
+
+**Important security boundary:** test files and imported candidate modules are arbitrary repository code. They run with the current user's OS permissions. This runner does not block network access, subprocess creation, or filesystem access, and is not an OS sandbox. Use it only for repositories and tests you trust. The original source and baseline are not intentionally edited by EVO, but test code itself may attempt to access host resources. The explicit `--approve-execution` flag is required every time. For untrusted repositories, do not use this runner; use a separately configured OS sandbox or VM.
