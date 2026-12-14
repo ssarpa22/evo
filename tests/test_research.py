@@ -20,12 +20,12 @@ class ResearchCycleTests(unittest.TestCase):
             home = base / "evo-home"
             repo.mkdir()
             (repo / "sample.py").write_text(
-                "# TODO: measure repeated parsing\\n"
-                "def parse(value):\\n"
-                "    try:\\n"
-                "        return value.strip()\\n"
-                "    except Exception:\\n"
-                "        return value\\n",
+                "# TODO: measure repeated parsing\n"
+                "def parse(value):\n"
+                "    try:\n"
+                "        return value.strip()\n"
+                "    except Exception:\n"
+                "        return value\n",
                 encoding="utf-8",
             )
             first = run_research_cycle(repo, home, provider="mock")
@@ -43,7 +43,7 @@ class ResearchCycleTests(unittest.TestCase):
             root = Path(temporary)
             repo = root / "repo"
             repo.mkdir()
-            (repo / "sample.py").write_text("# TODO: review\\n", encoding="utf-8")
+            (repo / "sample.py").write_text("# TODO: review\n", encoding="utf-8")
             result = run_research_cycle(repo, root / "home", provider="mock")
             decision = record_decision(
                 root / "home", result["run_id"], "reject", "reviewer", "Evidence is too weak."
@@ -60,7 +60,7 @@ class ResearchCycleTests(unittest.TestCase):
             path = memory.path
             row = json.loads(path.read_text(encoding="utf-8"))
             row["event"]["run_id"] = "tampered"
-            path.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
             with self.assertRaises(ResearchIntegrityError):
                 memory.events()
 
