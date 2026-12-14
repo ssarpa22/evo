@@ -13,7 +13,7 @@ from .repository_scan import scan_repository
 _RULES = {
     "python-syntax-error": (35, "correctness", "Compile the affected module and add a focused regression test."),
     "dynamic-execution": (30, "security-review", "Trace inputs and prove whether untrusted data can reach the dynamic execution site."),
-    "subprocess-shell": (30, "security-review", "Replace shell composition where possible and test argument handling with hostile input."),
+    "subprocess-shell-true": (30, "security-review", "Replace shell composition where possible and test argument handling with hostile input."),
     "broad-exception": (18, "reliability", "Identify expected exceptions and test that unexpected failures remain visible."),
     "mutable-default": (16, "correctness", "Add a regression test using two independent calls and verify state is not shared."),
     "long-function": (9, "maintainability", "Measure branch/statement complexity and isolate one behavior-preserving extraction."),
