@@ -252,3 +252,9 @@ carpetas de entrada. Una reducción de señales estáticas no prueba que el
 comportamiento se conserve ni que el programa sea más rápido; el informe
 marca explícitamente la validación conductual como pendiente.
 
+
+Para aplicar un cambio revisado únicamente en `candidate`, EVO admite un
+parche JSON estricto con hash previo y reemplazo exacto. Requiere aprobación
+explícita con `repo apply --approve`, guarda backup e informe fuera del
+workspace y nunca ejecuta el código modificado. Ver
+[el flujo de comparación y parches](docs/ISOLATED-REPOSITORY-COMPARISON.md).
