@@ -94,7 +94,7 @@ class RepositorySnapshotComparisonTests(unittest.TestCase):
             candidate = root / "candidate"
             baseline.mkdir()
             candidate.mkdir()
-            (baseline / "risky.py").write_text("def f(value=[]):\\n    return value\\n", encoding="utf-8")
+            (baseline / "risky.py").write_text("def f(value=[]):\n    return value\n", encoding="utf-8")
             report = compare_repository_snapshots(str(baseline), str(candidate), str(root / "home"))
             self.assertFalse(report["assessment"]["same_python_file_inventory"])
             self.assertFalse(report["assessment"]["static_candidate_looks_better"])
