@@ -18,6 +18,8 @@ from .repository_scan import scan_repository
 
 MAX_CONTEXT_FINDINGS = 8
 MAX_CONTEXT_CHARS = 5_000
+MAX_MEMORY_BYTES = 5_000_000
+MAX_MEMORY_EVENTS = 10_000
 
 
 class ResearchIntegrityError(ValueError):
@@ -42,10 +44,18 @@ class ResearchMemory:
     def events(self) -> list[dict[str, Any]]:
         if not self.path.exists():
             return []
+        if self.path.stat().st_size > MAX_MEMORY_BYTES:
+            raise ResearchIntegrityError(
+                f"research ledger exceeds the {MAX_MEMORY_BYTES}-byte safety limit"
+            )
         events: list[dict[str, Any]] = []
         previous = "0" * 64
         try:
             lines = self.path.read_text(encoding="utf-8").splitlines()
+            if len(lines) > MAX_MEMORY_EVENTS:
+                raise ResearchIntegrityError(
+                    f"research ledger exceeds the {MAX_MEMORY_EVENTS}-event safety limit"
+                )
             for number, line in enumerate(lines, 1):
                 row = json.loads(line)
                 if not isinstance(row, dict) or set(row) != {"seq", "prev_hash", "event", "hash"}:
@@ -67,6 +77,10 @@ class ResearchMemory:
 
     def append(self, event: dict[str, Any]) -> None:
         events = self.events()
+        if len(events) >= MAX_MEMORY_EVENTS:
+            raise ResearchIntegrityError(
+                f"research ledger reached the {MAX_MEMORY_EVENTS}-event safety limit"
+            )
         previous = "0" * 64
         if self.path.exists() and self.path.stat().st_size:
             last = json.loads(self.path.read_text(encoding="utf-8").splitlines()[-1])
@@ -158,6 +172,11 @@ def run_research_cycle(
     base = Path(root).expanduser().resolve()
     report = scan_repository(base)
     findings = _verified_findings(base, report, max_findings)
+    # Re-scan after line verification to detect edits that occurred during the
+    # evidence read. Never generate from a mixed repository snapshot.
+    confirmation = scan_repository(base)
+    if confirmation["repository_fingerprint"] != report["repository_fingerprint"]:
+        raise ResearchIntegrityError("repository changed during evidence verification; rerun the cycle")
     memory = ResearchMemory(home)
     previous = memory.prior_research()
     prior = next(
@@ -189,6 +208,11 @@ def run_research_cycle(
             context += "\n\nPrior human review lessons (avoid repeating rejected reasoning):\n" + "\n".join(lessons)
             context = context[:MAX_CONTEXT_CHARS]
         if provider == "ollama":
+            # Confirm the source tree again immediately before handing evidence
+            # to the model; generated output remains an inert draft.
+            latest = scan_repository(base)
+            if latest["repository_fingerprint"] != report["repository_fingerprint"]:
+                raise ResearchIntegrityError("repository changed before proposal generation; rerun the cycle")
             if not model:
                 raise ValueError("--model is required with --provider ollama")
             generator = OllamaProposalGenerator(model)
