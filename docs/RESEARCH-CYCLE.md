@@ -41,7 +41,7 @@ already recorded. It does not edit source files or run generated code.
 .\.venv\Scripts\python.exe -m evo --home "$env:LOCALAPPDATA\EVO" research decide RUN_ID reject --actor "reviewer" --rationale "The evidence does not establish a measurable problem."
 ```
 
-The JSONL ledger is append-only at the application level and uses a SHA-256
+The JSONL ledger is append-only at the application level, capped at 5 MB and 10,000 events, and uses a SHA-256
 hash chain to detect accidental or unsophisticated tampering. This is not a
 signature, secure audit service, or protection against an attacker who can
 rewrite the entire file. Human decisions are appended, never overwritten.
