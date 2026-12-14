@@ -99,6 +99,18 @@ class ResearchCycleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside the scanned repository"):
                 run_research_cycle(repo, repo / ".evo-memory", provider="mock")
 
+    def test_incomplete_scan_does_not_generate_proposal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "sample.py").write_text("# TODO: inspect\n", encoding="utf-8")
+            (repo / "oversized.py").write_bytes(b"x" * 1_000_001)
+            result = run_research_cycle(repo, root / "home", provider="mock")
+            self.assertEqual(result["status"], "partial-scan")
+            self.assertFalse(result["scan_complete"])
+            self.assertIsNone(result["proposal"])
+
     def test_decision_requires_existing_research_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "run not found"):
