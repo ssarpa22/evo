@@ -97,6 +97,13 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--approve-execution", action="store_true", help="Explicitly authorize executing candidate tests.")
     validate_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit in seconds (1-120).")
 
+    validate_pair_parser = repo_commands.add_parser(
+        "validate-pair", help="Run the same approved unittest protocol against baseline and candidate."
+    )
+    validate_pair_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    validate_pair_parser.add_argument("--approve-execution", action="store_true", help="Explicitly authorize executing both test suites.")
+    validate_pair_parser.add_argument("--timeout", type=float, default=60.0, help="Wall-time limit per snapshot (1-120 seconds).")
+
 
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
@@ -499,6 +506,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
+
+    if args.command == "repo" and args.repo_command == "validate-pair":
+        from .candidate_validation import validate_workspace_pair
+        try:
+            result = validate_workspace_pair(
+                str(args.workspace), str(args.home),
+                approved=args.approve_execution, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Paired candidate validation rejected: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["assessment"] in {"both_passed", "candidate_only_passes"} else 1
 
     if args.command == "repo" and args.repo_command == "validate":
         from .candidate_validation import validate_candidate_tests
