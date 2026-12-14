@@ -55,6 +55,12 @@ def build_parser() -> argparse.ArgumentParser:
     opportunities_parser = repo_commands.add_parser("opportunities", help="Rank actionable, evidence-linked repository review opportunities.")
     opportunities_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root to inspect.")
     opportunities_parser.add_argument("--limit", type=int, default=20, help="Maximum opportunities to return (1-100).")
+    compare_parser = repo_commands.add_parser(
+        "compare", help="Compare static evidence between baseline and candidate snapshots."
+    )
+    compare_parser.add_argument("--baseline", type=Path, required=True)
+    compare_parser.add_argument("--candidate", type=Path, required=True)
+
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
     cycle_parser.add_argument("--count", type=int, default=1, help="Number of cycles (1-1000).")
@@ -433,6 +439,18 @@ def _handle_workflow(store: Store, args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "repo" and args.repo_command == "compare":
+        from .lab import compare_repository_snapshots
+        try:
+            result = compare_repository_snapshots(
+                str(args.baseline), str(args.candidate), str(args.home)
+            )
+        except (OSError, ValueError, RepositoryScanError, RuntimeError) as exc:
+            print(f"Repository comparison failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
 
     if args.command == "repo" and args.repo_command == "opportunities":
         try:
