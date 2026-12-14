@@ -65,6 +65,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     compare_parser.add_argument("--baseline", type=Path, required=True)
     compare_parser.add_argument("--candidate", type=Path, required=True)
+\n    apply_parser = repo_commands.add_parser(
+        "apply", help="Apply one exact, human-approved patch to a candidate workspace only."
+    )
+    apply_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    apply_parser.add_argument("--patch", type=Path, required=True, help="Strict JSON replacement patch.")
+    apply_parser.add_argument("--approve", action="store_true", help="Explicitly approve this candidate-only edit.")
+
 
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
@@ -451,6 +458,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = prepare_repository_workspace(str(args.root), str(args.home))
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"Workspace preparation failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "apply":
+        from .candidate_patch import apply_candidate_patch
+        try:
+            result = apply_candidate_patch(
+                str(args.workspace), str(args.patch), str(args.home),
+                approved=args.approve,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Candidate patch rejected: {exc}", file=sys.stderr)
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
