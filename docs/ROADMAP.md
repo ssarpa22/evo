@@ -107,13 +107,14 @@
 - [x] Timeout de pared y límite combinado de salida; logs y resultado persistidos fuera del workspace.
 - [ ] Sandbox real del sistema operativo/VM: bloquear red, procesos secundarios y filesystem fuera del workspace.
 - [ ] Límites efectivos de CPU, memoria y disco; terminación garantizada del árbol de procesos.
-- [ ] Pruebas equivalentes para baseline y candidata.
+- [x] Comparación inicial de tests `unittest` equivalentes para baseline y candidata, con el mismo intérprete, comando, entorno reducido y límites por ejecución.
+- [ ] Añadir métricas funcionales/performance y repetición estadística; el resultado actual solo compara pass/fail.
 - [ ] Evaluación con conjunto de regresión y holdout no consultado durante búsqueda.
 - [ ] Registro de diff, logs, entorno, métricas y artefactos.
 - [ ] Rollback probado y recuperación de experimentos interrumpidos.
 - [ ] Aprobación humana obligatoria para integrar cambios.
 
-**Límite actual:** `repo validate` ejecuta tests arbitrarios con los permisos del usuario; no es un sandbox y solo debe usarse con repositorios confiables. La validación automática de código no confiable queda bloqueada hasta contar con aislamiento real del sistema operativo.
+**Límite actual:** `repo validate` ejecuta tests arbitrarios con los permisos del usuario; no es un sandbox y solo debe usarse con repositorios confiables. La validación automática de código no confiable queda bloqueada hasta contar con aislamiento real del sistema operativo. `repo validate-pair` compara únicamente pass/fail y no demuestra mejora de calidad ni rendimiento.
 
 **Aceptación:** demostrar mejora útil y rechazar regresiones sin alterar la rama estable.
 
