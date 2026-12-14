@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import io
 import os
+import tokenize
 from pathlib import Path
 from typing import Any
 
@@ -156,15 +158,25 @@ def scan_repository(root: str | Path, *, max_files: int = MAX_FILES,
 
         scanned += 1
         lines = text.splitlines()
-        for number, line in enumerate(lines, 1):
-            upper = line.upper()
-            for marker in ("TODO", "FIXME", "XXX"):
-                if marker in upper:
-                    findings.append(_finding(
-                        "maintenance-marker", "info", relative, number,
-                        f"Found {marker} marker; determine whether work remains.", line
-                    ))
-                    break
+        try:
+            tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+            for token in tokens:
+                if token.type != tokenize.COMMENT:
+                    continue
+                upper = token.string.upper()
+                for marker in ("TODO", "FIXME", "XXX"):
+                    if marker in upper:
+                        line_number = token.start[0]
+                        evidence = lines[line_number - 1] if 0 < line_number <= len(lines) else token.string
+                        findings.append(_finding(
+                            "maintenance-marker", "info", relative, line_number,
+                            f"Found {marker} marker in a comment; determine whether work remains.",
+                            evidence,
+                        ))
+                        break
+        except (tokenize.TokenError, IndentationError):
+            # Syntax errors are reported by ast.parse below; do not guess at comment boundaries.
+            pass
 
         try:
             tree = ast.parse(text, filename=relative)
