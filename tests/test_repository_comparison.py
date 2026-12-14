@@ -46,8 +46,8 @@ class RepositorySnapshotComparisonTests(unittest.TestCase):
             home = root / "evo-home"
             baseline.mkdir()
             candidate.mkdir()
-            (baseline / "sample.py").write_text("def f(value=[]):\\n    return value\\n", encoding="utf-8")
-            (candidate / "sample.py").write_text("def f(value=None):\\n    return [] if value is None else value\\n", encoding="utf-8")
+            (baseline / "sample.py").write_text("def f(value=[]):\n    return value\n", encoding="utf-8")
+            (candidate / "sample.py").write_text("def f(value=None):\n    return [] if value is None else value\n", encoding="utf-8")
             output = io.StringIO()
             with redirect_stdout(output):
                 result = main([
