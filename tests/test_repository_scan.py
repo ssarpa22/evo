@@ -31,6 +31,24 @@ class RepositoryScanTests(unittest.TestCase):
                 self.assertGreaterEqual(finding["line"], 1)
                 self.assertEqual(len(finding["evidence_sha256"]), 64)
 
+    def test_maintenance_markers_only_match_comments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "markers.py").write_text(
+                "text = 'TODO inside a string'\\n"
+                "# TODO: real maintenance task\\n"
+                "doc = '''FIXME inside a docstring'''\\n"
+                "# XXX: another real task\\n",
+                encoding="utf-8",
+            )
+            report = scan_repository(root)
+            markers = [
+                item for item in report["findings"]
+                if item["rule_id"] == "maintenance-marker"
+            ]
+            self.assertEqual([item["line"] for item in markers], [2, 4])
+            self.assertEqual(len(markers), 2)
+
     def test_ignores_virtual_environments_and_non_python_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
