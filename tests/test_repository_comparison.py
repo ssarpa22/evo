@@ -1,0 +1,56 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from evo.lab import compare_repository_snapshots
+
+
+class RepositorySnapshotComparisonTests(unittest.TestCase):
+    def test_compares_findings_and_persists_a_honest_report(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            home = root / "evo-home"
+            baseline.mkdir()
+            candidate.mkdir()
+            (baseline / "sample.py").write_text(
+                "def risky(value=[]):\n    return value\n", encoding="utf-8"
+            )
+            (candidate / "sample.py").write_text(
+                "def safe(value=None):\n    return [] if value is None else value\n",
+                encoding="utf-8",
+            )
+
+            report = compare_repository_snapshots(str(baseline), str(candidate), str(home))
+
+            self.assertEqual(report["status"], "completed")
+            self.assertEqual(report["comparison_type"], "static_repository_evidence")
+            self.assertGreater(report["delta"]["findings_removed"], 0)
+            self.assertTrue(report["assessment"]["static_candidate_looks_better"])
+            self.assertFalse(report["assessment"]["behavioral_improvement_proven"])
+            self.assertFalse(report["safety"]["input_repositories_modified"])
+            saved = json.loads(Path(report["report_file"]).read_text(encoding="utf-8"))
+            self.assertEqual(saved["run_id"], report["run_id"])
+
+    def test_rejects_same_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(ValueError, "different"):
+                compare_repository_snapshots(temporary, temporary, temporary)
+
+    def test_rejects_incomplete_scan(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            baseline.mkdir()
+            candidate.mkdir()
+            (baseline / "large.py").write_text("x" * 1_000_001, encoding="utf-8")
+            (candidate / "ok.py").write_text("x = 1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                compare_repository_snapshots(str(baseline), str(candidate), str(root / "home"))
+
+
+if __name__ == "__main__":
+    unittest.main()
