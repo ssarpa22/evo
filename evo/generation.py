@@ -220,10 +220,16 @@ Problem statement:
         except (ValueError, TypeError) as exc:
             raise GenerationError(f"generated proposal failed EVO contract validation: {exc}") from exc
         if required_refs:
-            cited_text = " ".join((
-                proposal.problem, proposal.hypothesis, proposal.proposed_change,
-                proposal.expected_benefit,
-            ))
+            def collect_text(value):
+                if isinstance(value, str):
+                    return [value]
+                if isinstance(value, list):
+                    return [part for item in value for part in collect_text(item)]
+                if isinstance(value, dict):
+                    return [part for item in value.values() for part in collect_text(item)]
+                return []
+
+            cited_text = " ".join(collect_text(proposal.to_payload()))
             if not any(reference in cited_text for reference in required_refs):
                 raise GenerationError(
                     "generated proposal did not cite any verified repository path:line reference"
