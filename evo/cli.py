@@ -65,7 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     compare_parser.add_argument("--baseline", type=Path, required=True)
     compare_parser.add_argument("--candidate", type=Path, required=True)
-\n    apply_parser = repo_commands.add_parser(
+
+    apply_parser = repo_commands.add_parser(
         "apply", help="Apply one exact, human-approved patch to a candidate workspace only."
     )
     apply_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
