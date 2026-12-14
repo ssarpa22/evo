@@ -40,10 +40,13 @@ def apply_candidate_patch(
         raise ValueError("workspace baseline and candidate must be separate existing directories")
     if candidate.parent != baseline.parent:
         raise ValueError("baseline and candidate must be sibling workspace directories")
-    if data_home == candidate or data_home in candidate.parents:
-        raise ValueError("EVO data home must be outside candidate")
-    if patch_path == candidate or candidate in patch_path.parents:
-        raise ValueError("patch document must be outside candidate")
+    source_root = Path(manifest.get("source", {}).get("path", "")).expanduser().resolve()
+    for protected in (source_root, baseline, candidate):
+        if protected == data_home or protected in data_home.parents:
+            raise ValueError("EVO data home must be outside source and workspace directories")
+    for protected in (baseline, candidate):
+        if patch_path == protected or protected in patch_path.parents:
+            raise ValueError("patch document must be outside workspace snapshots")
 
     raw = patch_path.read_bytes()
     if len(raw) > MAX_PATCH_BYTES:
@@ -74,7 +77,13 @@ def apply_candidate_patch(
     if old_text == new_text:
         raise ValueError("patch does not change the source text")
 
-    target = (candidate / relative_path).resolve()
+    lexical_target = candidate / relative_path
+    cursor = candidate
+    for part in relative_path.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError("patch target path must not contain symlinks")
+    target = lexical_target.resolve()
     try:
         target.relative_to(candidate)
     except ValueError as exc:
@@ -140,7 +149,7 @@ def apply_candidate_patch(
     }
     report_path = reports / f"{run_id}-{relative_path.name}-patch.json"
     temporary_report = report_path.with_suffix(".json.tmp")
-    temporary_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    temporary_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary_report.replace(report_path)
     report["report_file"] = str(report_path)
     return report
