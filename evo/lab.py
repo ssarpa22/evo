@@ -110,9 +110,10 @@ def compare_repository_snapshots(
     scans are rejected so a smaller candidate inventory cannot look like an
     improvement merely because files were skipped.
     """
+    import os
     from pathlib import Path
 
-    from .repository_scan import RepositoryScanError, scan_repository
+    from .repository_scan import IGNORED_DIRS, scan_repository
 
     baseline_path = Path(baseline_root).expanduser().resolve()
     candidate_path = Path(candidate_root).expanduser().resolve()
@@ -129,6 +130,26 @@ def compare_repository_snapshots(
         except ValueError:
             continue
         raise ValueError("EVO data home must be outside both input repositories")
+
+    def python_paths(root: Path) -> set[str]:
+        paths: set[str] = set()
+        for current, directories, filenames in os.walk(root, followlinks=False):
+            current_path = Path(current)
+            directories[:] = sorted(
+                name for name in directories
+                if name not in IGNORED_DIRS and not (current_path / name).is_symlink()
+            )
+            for filename in filenames:
+                path = current_path / filename
+                if path.suffix.lower() == ".py" and not path.is_symlink():
+                    paths.add(path.relative_to(root).as_posix())
+        return paths
+
+    baseline_paths = python_paths(baseline_path)
+    candidate_paths = python_paths(candidate_path)
+    added_paths = sorted(candidate_paths - baseline_paths)
+    removed_paths = sorted(baseline_paths - candidate_paths)
+    same_python_inventory = not added_paths and not removed_paths
 
     baseline = scan_repository(baseline_path)
     candidate = scan_repository(candidate_path)
@@ -197,14 +218,17 @@ def compare_repository_snapshots(
             "blocking_findings_removed": removed_blocking,
             "blocking_findings_added": new_blocking,
             "blocking_findings_change": candidate_blocking - baseline_blocking,
+            "python_files_added": added_paths,
+            "python_files_removed": removed_paths,
             "removed": [public_finding(key, before[key]) for key in removed_keys],
             "added": [public_finding(key, after[key]) for key in added_keys],
         },
         "assessment": {
             "static_signals_reduced": candidate_blocking < baseline_blocking,
             "no_new_blocking_signals": new_blocking == 0,
+            "same_python_file_inventory": same_python_inventory,
             "static_candidate_looks_better": (
-                candidate_blocking < baseline_blocking and new_blocking == 0
+                same_python_inventory and candidate_blocking < baseline_blocking and new_blocking == 0
             ),
             "behavioral_improvement_proven": False,
             "requires_behavioral_validation": True,
