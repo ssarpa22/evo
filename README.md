@@ -20,6 +20,22 @@
 
 EVO 2.2 conecta el escáner estático con generación local basada en evidencia, memoria persistente y un loop de investigación acotado. Antes de enviar hallazgos a Ollama, vuelve a leer cada línea y comprueba su fragmento y SHA-256. El modelo recibe hasta ocho señales verificadas y debe citar al menos una referencia real `ruta.py:línea`; las citas inventadas o ausentes invalidan la propuesta. Un ledger JSONL fuera del repositorio conserva fingerprints, evidencia, borradores y decisiones humanas con una cadena SHA-256 verificable. El loop tiene un máximo de 25 ciclos y no repite una huella de repositorio ya investigada. No modifica código, no ejecuta propuestas ni aprueba, fusiona o despliega. Ver [ciclo de investigación](docs/RESEARCH-CYCLE.md).
 
+## EVO 2.3 — Oportunidades accionables (en desarrollo)
+
+EVO 2.3 agrega una capa determinista de priorización sobre los hallazgos del
+escáner. El comando `repo opportunities` devuelve tarjetas ordenadas con
+prioridad heurística, categoría, referencia exacta `archivo.py:línea` y una
+prueba sugerida para validar cada señal. No llama al modelo, no inicializa
+SQLite y no ejecuta ni modifica el repositorio.
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo repo opportunities --root . --limit 20
+```
+
+Los puntajes sirven para ordenar revisiones, no representan probabilidades ni
+confirman defectos. La suite y el release-check de esta rama todavía deben
+validarse localmente antes de considerar EVO 2.3 listo.
+
 ## Qué puede hacer hoy
 
 | Capacidad | Estado |
