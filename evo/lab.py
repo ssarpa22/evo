@@ -216,8 +216,6 @@ def compare_repository_snapshots(
             "scan_complete": True,
         },
     }
-    import hashlib
-    import json
     import uuid
     from datetime import datetime, timezone
 
@@ -229,7 +227,7 @@ def compare_repository_snapshots(
     report_path = reports_home / f"{report['run_id']}-static-comparison.json"
     temporary_path = report_path.with_suffix(".json.tmp")
     temporary_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     temporary_path.replace(report_path)
