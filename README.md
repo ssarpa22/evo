@@ -60,7 +60,7 @@ validarse localmente antes de considerar EVO 2.3 listo.
 | Historial de transiciones append-only con cadena SHA-256 | Implementado en 1.1; verificable, no inviolable |
 | Exportar/importar workflows | Implementado en 1.1; requiere los registros fuente locales |
 | Verificar existencia/calidad de referencias de evidencia externas | Pendiente; hoy se almacenan como identificadores opacos |
-| Editar o ejecutar código propuesto | No implementado y bloqueado por diseño actual |
+| Redactar un parche mínimo con Ollama local | Implementado en esta rama; borrador inerte, con hash y evidencia exacta |\n| Aplicar un parche revisado a candidate | Implementado en esta rama; requiere `--approve`, backup y auditoría |\n| Ejecutar tests arbitrarios del proyecto automáticamente | No implementado; requiere sandbox OS-level y autorización separada |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
 ## Arquitectura de mejora
@@ -252,6 +252,14 @@ carpetas de entrada. Una reducción de señales estáticas no prueba que el
 comportamiento se conserve ni que el programa sea más rápido; el informe
 marca explícitamente la validación conductual como pendiente.
 
+
+Para avanzar desde una oportunidad detectada hasta un parche concreto, podés pedirle a Ollama que redacte un reemplazo mínimo sobre una línea de evidencia de la copia candidata:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m evo repo draft-patch --workspace "RUTA_WORKSPACE_JSON" --path "evo/archivo.py" --line 77 --problem "Reducir el manejo excesivamente amplio de excepciones sin ocultar errores inesperados."
+```
+
+El generador usa únicamente Ollama local, fija ruta y SHA-256 del archivo, exige que el texto anterior exista una sola vez dentro de la ventana de evidencia y rechaza cambios que rompan la sintaxis Python. Guarda un JSON inerte en `lab-runs`: no modifica baseline, candidate ni el repositorio original. Revisá el parche y aplicalo por separado con `repo apply --approve`. La generación no equivale a validar comportamiento.
 
 Para aplicar un cambio revisado únicamente en `candidate`, EVO admite un
 parche JSON estricto con hash previo y reemplazo exacto. Requiere aprobación
