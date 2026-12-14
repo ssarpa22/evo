@@ -1,6 +1,6 @@
 [project]
 name = "evo-local"
-version = "2.1.0"
+version = "2.2.0"
 description = "A local, measurable self-improvement experiment engine."
 requires-python = ">=3.12"
 dependencies = []
