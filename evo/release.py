@@ -136,7 +136,7 @@ def run_release_check() -> dict[str, Any]:
     try:
         with tempfile.TemporaryDirectory(prefix="evo-repository-scan-release-") as directory:
             probe = Path(directory) / "probe.py"
-            probe.write_text("# TODO: release probe\\n", encoding="utf-8")
+            probe.write_text("# TODO: release probe\n", encoding="utf-8")
             report = scan_repository(directory)
             valid = (report["inventory"]["python_files_scanned"] == 1
                      and report["finding_count"] == 1
