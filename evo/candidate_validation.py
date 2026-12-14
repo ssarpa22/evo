@@ -67,7 +67,7 @@ def validate_candidate_tests(
     if source_root in (candidate, baseline) or source_root in candidate.parents:
         raise ValueError("source repository must remain separate from candidate")
     for protected in (source_root, baseline, candidate):
-        if data_home == protected or data_home in protected.parents:
+        if data_home == protected or protected in data_home.parents:
             raise ValueError("EVO data home must be outside source and workspace directories")
     tests_dir = candidate / "tests"
     if tests_dir.is_symlink() or not tests_dir.is_dir():
