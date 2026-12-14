@@ -145,7 +145,7 @@ class ResearchCycleTests(unittest.TestCase):
             repo = root / "repo"
             repo.mkdir()
             (repo / "sample.py").write_text(
-                "# TODO: verified item\\n# FIXME: unverified item\\n",
+                "# TODO: verified item\n# FIXME: unverified item\n",
                 encoding="utf-8",
             )
             verified = [{
