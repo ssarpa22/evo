@@ -112,6 +112,35 @@ class OllamaGeneratorTests(unittest.TestCase):
         self.assertEqual(opener.timeout, 12)
         self.assertEqual(opener.request.full_url, "http://127.0.0.1:11434/api/generate")
 
+    def test_research_context_is_passed_and_citations_are_required(self):
+        payload = valid_payload()
+        payload["problem"] = "Potential duplicate work at src/module.py:12."
+        opener = FakeOpener(FakeResponse(json.dumps({
+            "response": json.dumps(payload)
+        }).encode("utf-8")))
+        provider = OllamaProposalGenerator("qwen2.5:1.5b")
+        with patch("evo.generation.build_opener", return_value=opener):
+            proposal = provider.generate(
+                "Investigate repository evidence.",
+                research_context="[src/module.py:12] source=call()",
+                required_refs=("src/module.py:12",),
+            )
+        prompt = json.loads(opener.request.data.decode())["prompt"]
+        self.assertIn("src/module.py:12", prompt)
+        self.assertIn("cite at least one exact path:line", prompt)
+        self.assertIn("src/module.py:12", proposal.problem)
+
+    def test_research_proposal_without_verified_citation_is_rejected(self):
+        opener = FakeOpener(FakeResponse(json.dumps({
+            "response": json.dumps(valid_payload())
+        }).encode("utf-8")))
+        with patch("evo.generation.build_opener", return_value=opener):
+            with self.assertRaisesRegex(GenerationError, "did not cite"):
+                OllamaProposalGenerator("qwen").generate(
+                    "Investigate.", research_context="[src/module.py:12] source=call()",
+                    required_refs=("src/module.py:12",),
+                )
+
     def test_invalid_outer_json_is_rejected(self):
         opener = FakeOpener(FakeResponse(b"not-json"))
         with patch("evo.generation.build_opener", return_value=opener):
