@@ -290,6 +290,10 @@ python -m evo repo validate-pair --workspace RUTA\\workspace.json --approve-exec
 El timeout se aplica por copia. El resultado solo compara pass/fail; no demuestra mejora funcional ni de rendimiento. Los tests del repositorio se ejecutan con los permisos del usuario: **no es un sandbox del sistema operativo**. Usalo únicamente con repositorios confiables.
 
 
+## Documentación del flujo EVO 2.3
+
+El recorrido completo —preparación, priorización, generación con Ollama, revisión del parche, aplicación aprobada y validación pareada— está documentado en [EVO 2.3: flujo de oportunidades y experimentos](docs/EVO-2.3-EXPERIMENT-WORKFLOW.md).
+
 ### Ejecutar un experimento completo sobre la candidata
 
 Después de generar y revisar un parche con `repo draft-opportunity`, podés ejecutar el flujo completo:
