@@ -35,3 +35,19 @@ Research-cycle opportunity cards are now filtered against the findings whose
 current source line, excerpt, and SHA-256 digest were re-verified in that run.
 An unverified scanner signal cannot enter the research ranking. Cached runs
 recompute this filtered ranking from the current scan and verification pass.
+
+
+## Compare a candidate snapshot
+
+After a human prepares a candidate copy, compare it against a clean baseline:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo compare --baseline .\baseline --candidate .\candidate
+```
+
+The report is persisted outside both repositories under `--home/lab-runs`.
+Both scans must be complete. It reports added and removed findings and whether
+blocking static signals decreased without introducing new blocking signals.
+This is not behavioral validation: no project code or tests are executed, and
+the report never marks a behavioral improvement as proven. See
+[isolated repository comparison](ISOLATED-REPOSITORY-COMPARISON.md).
