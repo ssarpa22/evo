@@ -70,8 +70,6 @@ class ResearchMemory:
                 events.append(row["event"])
                 previous = row["hash"]
         except (OSError, json.JSONDecodeError, TypeError, KeyError) as exc:
-            if isinstance(exc, ResearchIntegrityError):
-                raise
             raise ResearchIntegrityError(f"could not read research ledger: {exc}") from exc
         return events
 
