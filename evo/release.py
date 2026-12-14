@@ -16,6 +16,7 @@ from .workflow_repository import WorkflowRepository
 from .measurement import MeasurementManifest, MeasurementRegistry, summarize_measurements
 from .worker_runner import run_in_worker
 from .generation import MockProposalGenerator
+from .repository_scan import scan_repository
 import json
 
 
@@ -133,6 +134,21 @@ def run_release_check() -> dict[str, Any]:
     except (OSError, TypeError, ValueError, RuntimeError, TimeoutError) as exc:
         record("bounded_worker", False, str(exc))
     try:
+        with tempfile.TemporaryDirectory(prefix="evo-repository-scan-release-") as directory:
+            probe = Path(directory) / "probe.py"
+            probe.write_text("# TODO: release probe\\n", encoding="utf-8")
+            report = scan_repository(directory)
+            valid = (report["inventory"]["python_files_scanned"] == 1
+                     and report["finding_count"] == 1
+                     and report["findings"][0]["path"] == "probe.py"
+                     and report["safety"]["read_only"]
+                     and not report["safety"]["executes_repository_code"]
+                     and not report["safety"]["writes_repository_files"])
+        record("repository_intelligence", valid,
+               "bounded read-only scanner emits line-level evidence without executing or writing")
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        record("repository_intelligence", False, str(exc))
+    try:
         generated = MockProposalGenerator().generate(
             "A repeated local validation step consumes unnecessary time."
         )
@@ -142,7 +158,7 @@ def run_release_check() -> dict[str, Any]:
     except (TypeError, ValueError, RuntimeError) as exc:
         record("proposal_generation_contract", False, str(exc))
     return {
-        "release_version": "2.0.0",
+        "release_version": "2.1.0",
         "ready": all(item["passed"] for item in checks),
         "checks_passed": sum(item["passed"] for item in checks),
         "checks_total": len(checks),
