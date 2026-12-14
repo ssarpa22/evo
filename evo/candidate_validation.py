@@ -64,7 +64,7 @@ def validate_candidate_tests(
         raise ValueError("baseline and candidate must be separate existing directories")
     if candidate.parent != baseline.parent:
         raise ValueError("baseline and candidate must be sibling workspace directories")
-    if source_root in (candidate, baseline) or source_root in candidate.parents:
+    if (source_root in (candidate, baseline) or source_root in candidate.parents\n            or candidate in source_root.parents or baseline in source_root.parents):
         raise ValueError("source repository must remain separate from candidate")
     for protected in (source_root, baseline, candidate):
         if data_home == protected or protected in data_home.parents:
