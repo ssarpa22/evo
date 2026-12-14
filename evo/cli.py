@@ -73,6 +73,16 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser.add_argument("--patch", type=Path, required=True, help="Strict JSON replacement patch.")
     apply_parser.add_argument("--approve", action="store_true", help="Explicitly approve this candidate-only edit.")
 
+    draft_parser = repo_commands.add_parser(
+        "draft-patch", help="Draft one evidence-bound candidate patch with local Ollama; does not apply it."
+    )
+    draft_parser.add_argument("--workspace", type=Path, required=True, help="Manifest returned by repo prepare.")
+    draft_parser.add_argument("--path", required=True, help="Candidate-relative Python file path.")
+    draft_parser.add_argument("--line", type=int, required=True, help="Verified evidence line in the candidate file.")
+    draft_parser.add_argument("--problem", required=True, help="Bounded change to investigate.")
+    draft_parser.add_argument("--model", default="qwen2.5:1.5b", help="Local Ollama model tag.")
+    draft_parser.add_argument("--timeout", type=float, default=90.0, help="Ollama timeout in seconds (1-120).")
+
 
 
     cycle_parser = commands.add_parser("cycle", help="Run one or more bounded optimization cycles.")
@@ -459,6 +469,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = prepare_repository_workspace(str(args.root), str(args.home))
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"Workspace preparation failed: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "repo" and args.repo_command == "draft-patch":
+        from .patch_generation import draft_candidate_patch
+        try:
+            result = draft_candidate_patch(
+                str(args.workspace), args.path, args.line, args.problem,
+                str(args.home), model=args.model, timeout_seconds=args.timeout,
+            )
+        except (OSError, ValueError, GenerationError, RuntimeError) as exc:
+            print(f"Candidate patch drafting failed: {exc}", file=sys.stderr)
             return 2
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
