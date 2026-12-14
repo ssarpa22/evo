@@ -60,7 +60,7 @@ validarse localmente antes de considerar EVO 2.3 listo.
 | Historial de transiciones append-only con cadena SHA-256 | Implementado en 1.1; verificable, no inviolable |
 | Exportar/importar workflows | Implementado en 1.1; requiere los registros fuente locales |
 | Verificar existencia/calidad de referencias de evidencia externas | Pendiente; hoy se almacenan como identificadores opacos |
-| Redactar un parche mínimo con Ollama local | Implementado en esta rama; borrador inerte, con hash y evidencia exacta |\n| Aplicar un parche revisado a candidate | Implementado en esta rama; requiere `--approve`, backup y auditoría |\n| Ejecutar tests arbitrarios del proyecto automáticamente | No implementado; requiere sandbox OS-level y autorización separada |
+| Redactar un parche mínimo con Ollama local | Implementado en esta rama; borrador inerte, con hash y evidencia exacta | Aplicar un parche revisado a candidate | Implementado en esta rama; requiere `--approve`, backup y auditoría | Ejecutar tests arbitrarios del proyecto automáticamente | No implementado; requiere sandbox OS-level y autorización separada |
 | Integrar cambios o desplegar automáticamente | No implementado |
 
 ## Arquitectura de mejora
