@@ -186,8 +186,16 @@ def run_research_cycle(
     else:
         raise ValueError("research memory directory must be outside the scanned repository")
     report = scan_repository(base)
-    opportunities = prioritize_findings(report, limit=max_findings)["opportunities"]
     findings = _verified_findings(base, report, max_findings)
+    verified_refs = {item["ref"] for item in findings}
+    verified_report = dict(report)
+    verified_report["findings"] = [
+        item for item in report["findings"]
+        if (Path(item["path"]).as_posix() + ":" + str(item["line"])) in verified_refs
+    ]
+    opportunities = prioritize_findings(
+        verified_report, limit=max_findings
+    )["opportunities"]
     # Re-scan after line verification to detect edits that occurred during the
     # evidence read. Never generate from a mixed repository snapshot.
     confirmation = scan_repository(base)
@@ -211,7 +219,7 @@ def run_research_cycle(
             "repository_fingerprint": report["repository_fingerprint"],
             "verified_findings": len(findings),
             "proposal": prior.get("proposal"),
-            "opportunities": prior.get("opportunities", opportunities),
+            "opportunities": opportunities,
             "message": "This exact repository fingerprint was already researched; no duplicate proposal generated.",
         }
 
