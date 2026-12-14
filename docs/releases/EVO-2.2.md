@@ -3,7 +3,7 @@
 ## Incluye
 
 - Detección de TODO/FIXME/XXX solo en comentarios Python.
-- Revalidación de evidencia leyendo nuevamente el archivo, la línea y su SHA-256.
+- Revalidación de evidencia leyendo nuevamente el archivo, la línea y su SHA-256; segunda huella para detectar cambios durante el análisis.\n- Rechazo de propuestas cuando el escaneo está incompleto o la memoria se configuraría dentro del repositorio.
 - Contexto acotado para Ollama y validación de referencias `path:line`.
 - Memoria persistente JSONL con cadena SHA-256, fingerprints, borradores y decisiones humanas.
 - Deduplicación por fingerprint del repositorio.
