@@ -51,3 +51,14 @@ blocking static signals decreased without introducing new blocking signals.
 This is not behavioral validation: no project code or tests are executed, and
 the report never marks a behavioral improvement as proven. See
 [isolated repository comparison](ISOLATED-REPOSITORY-COMPARISON.md).
+
+
+## Automatic candidate patch draft
+
+After repo prepare, EVO can rescan the candidate snapshot, rank its current findings, select the highest-ranked eligible Python finding, and ask local Ollama for an inert patch draft:
+
+```powershell
+.\.venv\Scripts\python.exe -m evo repo draft-opportunity --workspace .\workspace.json --model qwen2.5:1.5b
+```
+
+The candidate scan must be complete. The selected finding, rule, priority, evidence reference, and validation suggestion are included in the result. This command only drafts JSON under EVO's data directory: it does not edit the candidate, baseline, or source repository. Review the draft before using the separate repo apply --approve command.
