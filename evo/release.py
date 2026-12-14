@@ -204,8 +204,8 @@ def run_release_check() -> dict[str, Any]:
             home = root / "home"
             baseline.mkdir()
             candidate.mkdir()
-            (baseline / "probe.py").write_text("def probe(value=[]):\\n    return value\\n", encoding="utf-8")
-            (candidate / "probe.py").write_text("def probe(value=None):\\n    return [] if value is None else value\\n", encoding="utf-8")
+            (baseline / "probe.py").write_text("def probe(value=[]):\n    return value\n", encoding="utf-8")
+            (candidate / "probe.py").write_text("def probe(value=None):\n    return [] if value is None else value\n", encoding="utf-8")
             comparison = compare_repository_snapshots(str(baseline), str(candidate), str(home))
             valid = (comparison["assessment"]["static_candidate_looks_better"]
                      and not comparison["assessment"]["behavioral_improvement_proven"]
