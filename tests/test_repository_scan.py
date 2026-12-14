@@ -35,10 +35,10 @@ class RepositoryScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "markers.py").write_text(
-                "text = 'TODO inside a string'\\n"
-                "# TODO: real maintenance task\\n"
-                "doc = '''FIXME inside a docstring'''\\n"
-                "# XXX: another real task\\n",
+                "text = 'TODO inside a string'\n"
+                "# TODO: real maintenance task\n"
+                "doc = '''FIXME inside a docstring'''\n"
+                "# XXX: another real task\n",
                 encoding="utf-8",
             )
             report = scan_repository(root)
