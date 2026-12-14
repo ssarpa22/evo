@@ -27,3 +27,11 @@ a conservative low-priority fallback.
 The command reuses the bounded scanner and does not initialize SQLite, invoke
 Ollama, execute repository code, or write into the scanned repository. It is
 useful offline and on modest hardware.
+
+
+## Evidence integrity
+
+Research-cycle opportunity cards are now filtered against the findings whose
+current source line, excerpt, and SHA-256 digest were re-verified in that run.
+An unverified scanner signal cannot enter the research ranking. Cached runs
+recompute this filtered ranking from the current scan and verification pass.
