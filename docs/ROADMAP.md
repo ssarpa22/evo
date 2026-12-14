@@ -161,3 +161,17 @@ No avanzar por entusiasmo ni maquillar métricas. Cada fase debe dejar código p
 - [x] Mantener aprobación humana; sin edición, ejecución, merge ni deploy automáticos.
 
 **Aceptación:** requiere suite local completa y `evo release-check` aprobados en Windows/Linux con Python 3.12/3.13. La calidad de las propuestas de Qwen debe evaluarse con resultados reales, no inferirse de la validez JSON.
+
+
+## Fase 3.7 — Priorización de oportunidades (EVO 2.3)
+
+- [x] Convertir hallazgos estáticos en tarjetas de revisión accionables.
+- [x] Priorizar señales de seguridad y corrección sobre mantenimiento.
+- [x] Incluir referencias exactas, fragmento y validación recomendada.
+- [x] Deduplicar señales y limitar el volumen de salida.
+- [x] Exponer `repo opportunities` sin SQLite ni inferencia.
+- [x] Incorporar el contrato de priorización al chequeo de release.
+- [ ] Validar la rama en Windows y Ubuntu con Python 3.12/3.13.
+- [ ] Evaluar utilidad real de las prioridades sobre repositorios de tamaño medio.
+
+**Aceptación:** el usuario obtiene una lista ordenada de oportunidades que puede revisar y validar, sin confundir señales estáticas con defectos confirmados.
