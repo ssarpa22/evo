@@ -51,6 +51,8 @@ def draft_candidate_patch(
         raise ValueError("line must be a positive integer")
     if not isinstance(problem, str) or not problem.strip() or len(problem) > 2000:
         raise ValueError("problem must contain 1-2000 characters")
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not 1 <= timeout_seconds <= 120:
+        raise ValueError("timeout_seconds must be between 1 and 120")
     manifest_path = Path(workspace_manifest).expanduser().resolve()
     data_home = Path(home).expanduser().resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
