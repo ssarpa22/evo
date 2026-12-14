@@ -299,10 +299,13 @@ def prepare_repository_workspace(
     ignored_dirs = set(IGNORED_DIRS) | {
         ".next", ".turbo", ".cache", ".idea", ".pytest_cache", ".mypy_cache",
         ".ruff_cache", ".tox", "venv", "target", "coverage",
+        ".ssh", ".aws", ".azure", ".kube", ".docker", ".gnupg", ".terraform",
     }
     secret_patterns = (
-        ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx",
-        "id_rsa*", "id_ed25519*", "credentials.json", "secrets.*",
+        ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.crt", "*.cer", "*.der",
+        "*.jks", "*.keystore", "*.token", ".netrc", ".npmrc", ".pypirc", ".git-credentials",
+        "id_rsa*", "id_ed25519*", "credentials.json", "credentials.yaml",
+        "credentials.yml", "credentials.toml", "secrets.json", "secrets.yaml", "secrets.yml",
     )
     max_files = 20_000
     max_bytes = 200 * 1024 * 1024
