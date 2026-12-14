@@ -164,7 +164,7 @@ def run_release_check() -> dict[str, Any]:
             repository = base / "source"
             home = base / "memory"
             repository.mkdir()
-            (repository / "probe.py").write_text("# TODO: verify research memory\\n", encoding="utf-8")
+            (repository / "probe.py").write_text("# TODO: verify research memory\n", encoding="utf-8")
             first = run_research_cycle(repository, home, provider="mock")
             second = run_research_cycle(repository, home, provider="mock")
             record_decision(home, first["run_id"], "revise", "release-check",
