@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (1.1 work)
+
+- Schema v4: persistent `workflows` and append-only, hash-chained `workflow_events`, linked by ID to the proposal, review, decision and plan that justify each transition.
+- Transitions are gated on persisted records (review before `reviewed`, latest accept/reject decision before `accepted`/`rejected`, plan tied to the accept decision before `planned`/`approved`, an evidence record that exists in the ledger before `completed`). Approval still requires an explicit human flag.
+- Tampered workflow history is reported as `corrupt` and blocks further transitions.
+- New CLI: `evo workflow start|show|advance`, `evo export`, `evo verify-export`. Exports carry a SHA-256 manifest and re-verify every workflow hash chain and cross-reference.
+- Import/restore is not implemented yet.
+
 ## 1.0.0 — 2026-12-13
 
 - Added controlled built-in experiment runner (0.6).

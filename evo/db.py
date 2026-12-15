@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from .proposals import Proposal
+from .workflow import Workflow, WorkflowEvent
 
 
 def utc_now() -> str:
@@ -83,7 +85,7 @@ class Store:
     def initialize(self) -> None:
         with self.connection() as connection:
             current_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
-            if current_version > 3:
+            if current_version > 4:
                 raise RuntimeError(
                     f"Database schema {current_version} is newer than this EVO build supports."
                 )
@@ -230,6 +232,48 @@ class Store:
                     """
                 )
                 connection.execute("PRAGMA user_version = 3")
+
+            if current_version < 4:
+                connection.execute(
+                    """
+                    CREATE TABLE workflows (
+                        workflow_id TEXT PRIMARY KEY,
+                        proposal_id TEXT NOT NULL UNIQUE REFERENCES proposals(proposal_id),
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE workflow_events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        workflow_id TEXT NOT NULL REFERENCES workflows(workflow_id),
+                        sequence INTEGER NOT NULL,
+                        previous_hash TEXT NOT NULL,
+                        event_hash TEXT NOT NULL UNIQUE,
+                        from_state TEXT NOT NULL,
+                        to_state TEXT NOT NULL,
+                        actor TEXT NOT NULL,
+                        rationale TEXT NOT NULL,
+                        evidence_ref TEXT,
+                        review_id INTEGER REFERENCES proposal_reviews(id),
+                        decision_id INTEGER REFERENCES proposal_decisions(id),
+                        plan_id INTEGER REFERENCES experiment_plans(id),
+                        created_at TEXT NOT NULL,
+                        UNIQUE (workflow_id, sequence)
+                    )
+                    """
+                )
+                for table, label in (("workflows", "workflows"), ("workflow_events", "workflow events")):
+                    for action in ("UPDATE", "DELETE"):
+                        connection.execute(
+                            f"""
+                            CREATE TRIGGER {table}_no_{action.lower()}
+                            BEFORE {action} ON {table}
+                            BEGIN SELECT RAISE(ABORT, '{label} are immutable'); END
+                            """
+                        )
+                connection.execute("PRAGMA user_version = 4")
         self.log_event("INFO", "store_initialized", "EVO storage is ready.")
 
     def log_event(
@@ -670,6 +714,127 @@ class Store:
             records.append(record)
         return records
 
+    def start_workflow(self, proposal_id: str) -> tuple[dict[str, Any], bool]:
+        """Open the persistent workflow for a proposal (idempotent)."""
+        with self.connection() as connection:
+            if connection.execute(
+                "SELECT 1 FROM proposals WHERE proposal_id = ?", (proposal_id,)
+            ).fetchone() is None:
+                raise ValueError("proposal not found")
+            existing = connection.execute(
+                "SELECT workflow_id FROM workflows WHERE proposal_id = ?", (proposal_id,)
+            ).fetchone()
+            created = existing is None
+            if created:
+                connection.execute(
+                    "INSERT INTO workflows (workflow_id, proposal_id, created_at) VALUES (?, ?, ?)",
+                    (str(uuid.uuid4()), proposal_id, utc_now()),
+                )
+        return self.get_workflow(proposal_id), created
+
+    def get_workflow(self, proposal_id: str) -> dict[str, Any] | None:
+        with self.connection() as connection:
+            return self._load_workflow(connection, proposal_id)
+
+    @staticmethod
+    def _load_workflow(connection: sqlite3.Connection, proposal_id: str) -> dict[str, Any] | None:
+        row = connection.execute(
+            "SELECT * FROM workflows WHERE proposal_id = ?", (proposal_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        events = [
+            dict(item)
+            for item in connection.execute(
+                "SELECT * FROM workflow_events WHERE workflow_id = ? ORDER BY sequence",
+                (row["workflow_id"],),
+            ).fetchall()
+        ]
+        flow = _flow_from_events(row["workflow_id"], events)
+        record = dict(row)
+        record.update(
+            state=flow.state if flow.verify_history() else "corrupt",
+            history_valid=flow.verify_history(),
+            events=events,
+        )
+        return record
+
+    def advance_workflow(
+        self,
+        proposal_id: str,
+        target: str,
+        *,
+        actor: str,
+        rationale: str,
+        human_approval: bool = False,
+        evidence_ref: str | None = None,
+        evidence_exists: Callable[[str], bool] | None = None,
+    ) -> dict[str, Any]:
+        """Append one gated transition, checking the persisted records it depends on."""
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            record = self._load_workflow(connection, proposal_id)
+            if record is None:
+                raise ValueError("workflow not started for this proposal")
+            if not record["history_valid"]:
+                raise ValueError("workflow history failed integrity verification")
+            fingerprint = connection.execute(
+                "SELECT fingerprint FROM proposals WHERE proposal_id = ?", (proposal_id,)
+            ).fetchone()["fingerprint"]
+            review = connection.execute(
+                "SELECT id FROM proposal_reviews WHERE proposal_id = ? AND proposal_fingerprint = ? ORDER BY id DESC LIMIT 1",
+                (proposal_id, fingerprint),
+            ).fetchone()
+            decision = connection.execute(
+                "SELECT id, review_id, decision FROM proposal_decisions WHERE proposal_id = ? AND proposal_fingerprint = ? ORDER BY id DESC LIMIT 1",
+                (proposal_id, fingerprint),
+            ).fetchone()
+            plan = connection.execute(
+                "SELECT id, decision_id FROM experiment_plans WHERE proposal_id = ? AND proposal_fingerprint = ? ORDER BY id DESC LIMIT 1",
+                (proposal_id, fingerprint),
+            ).fetchone()
+            review_id = decision_id = plan_id = None
+            if target == "reviewed":
+                if review is None:
+                    raise ValueError("a persisted review is required before 'reviewed'")
+                review_id = review["id"]
+            elif target in {"accepted", "rejected"}:
+                wanted = "accept" if target == "accepted" else "reject"
+                if decision is None or decision["decision"] != wanted:
+                    raise ValueError(f"the latest human decision must be '{wanted}'")
+                if review is None or decision["review_id"] != review["id"]:
+                    raise ValueError("the decision must reference the latest review")
+                review_id, decision_id = review["id"], decision["id"]
+            elif target in {"planned", "approved"}:
+                if plan is None or decision is None or plan["decision_id"] != decision["id"]:
+                    raise ValueError("a plan tied to the latest accept decision is required")
+                if decision["decision"] != "accept":
+                    raise ValueError("the latest human decision must be 'accept'")
+                decision_id, plan_id = decision["id"], plan["id"]
+            elif target == "completed":
+                if not isinstance(evidence_ref, str) or not evidence_ref.strip():
+                    raise ValueError("completion requires an evidence_ref")
+                if evidence_exists is None or not evidence_exists(evidence_ref.strip()):
+                    raise ValueError("evidence_ref was not found in the evidence ledger")
+                evidence_ref = evidence_ref.strip()
+            flow = _flow_from_events(record["workflow_id"], record["events"]).transition(
+                target, actor=actor, rationale=rationale,
+                human_approval=human_approval, evidence_ref=evidence_ref,
+            )
+            event = flow.events[-1]
+            connection.execute(
+                """
+                INSERT INTO workflow_events
+                    (workflow_id, sequence, previous_hash, event_hash, from_state, to_state,
+                     actor, rationale, evidence_ref, review_id, decision_id, plan_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (record["workflow_id"], event.sequence, event.previous_hash, event.event_hash,
+                 event.from_state, event.to_state, event.actor, event.rationale,
+                 event.evidence_ref, review_id, decision_id, plan_id, utc_now()),
+            )
+            return self._load_workflow(connection, proposal_id)
+
     def record_experiment(
         self,
         cycle_id: int,
@@ -842,6 +1007,9 @@ class Store:
             plans = connection.execute(
                 "SELECT COUNT(*) AS total FROM experiment_plans"
             ).fetchone()
+            workflows = connection.execute(
+                "SELECT COUNT(*) AS total FROM workflows"
+            ).fetchone()
         return {
             "cycles": int(cycles["total"] or 0),
             "accepted_cycles": int(cycles["accepted"] or 0),
@@ -852,6 +1020,7 @@ class Store:
             "proposal_reviews": int(reviews["total"] or 0),
             "proposal_decisions": int(decisions["total"] or 0),
             "experiment_plans": int(plans["total"] or 0),
+            "workflows": int(workflows["total"] or 0),
             "events": int(events["total"] or 0),
         }
 
@@ -878,3 +1047,15 @@ class Store:
                 (limit,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+
+def _flow_from_events(workflow_id: str, events: list[dict[str, Any]]) -> Workflow:
+    items = tuple(
+        WorkflowEvent(
+            sequence=e["sequence"], previous_hash=e["previous_hash"], event_hash=e["event_hash"],
+            from_state=e["from_state"], to_state=e["to_state"], actor=e["actor"],
+            rationale=e["rationale"], evidence_ref=e["evidence_ref"],
+        )
+        for e in events
+    )
+    return Workflow(workflow_id=workflow_id, state=items[-1].to_state if items else "received", events=items)

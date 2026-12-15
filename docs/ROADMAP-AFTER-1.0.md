@@ -3,6 +3,7 @@
 EVO 1.0 establishes a governed research workflow. The next versions should deepen the evidence and isolation model rather than increase autonomy prematurely.
 
 ## 1.1 — Persistent workflow integration
+_Status: workflow persistence, ID linking, and export/verify are implemented on `feat/evo-1.1-workflow-persistence`; import/restore and interrupted multi-step recovery tests remain._
 - Connect proposal reviews, human decisions, experiment plans, workflow events, and evidence records through stable IDs.
 - Add schema migration and recovery tests for interrupted multi-step workflows.
 - Add export/import with integrity verification and explicit backup/restore behavior.
