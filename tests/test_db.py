@@ -205,12 +205,14 @@ class StoreTests(unittest.TestCase):
                         "DELETE FROM proposal_decisions WHERE id = ?", (first["id"],)
                     )
 
-    def test_schema_v1_migrates_to_v3_without_losing_proposals(self):
+    def test_schema_v1_migrates_to_current_without_losing_proposals(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
             store.initialize()
             saved, _ = store.save_proposal(proposal())
             with store.connection() as connection:
+                connection.execute("DROP TABLE workflow_events")
+                connection.execute("DROP TABLE workflows")
                 connection.execute("DROP TRIGGER experiment_plans_no_update")
                 connection.execute("DROP TRIGGER experiment_plans_no_delete")
                 connection.execute("DROP TABLE experiment_plans")
@@ -224,7 +226,7 @@ class StoreTests(unittest.TestCase):
             store.initialize()
             self.assertEqual(store.get_proposal(saved["proposal_id"])["title"], "Proposal persistence")
             with store.connection() as connection:
-                self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+                self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 4)
                 self.assertIsNotNone(
                     connection.execute(
                         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'proposal_reviews'"
@@ -354,7 +356,7 @@ class StoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must not authorize execution"):
                 store.create_experiment_plan(proposal_id, unsafe_plan)
 
-    def test_schema_v2_migrates_to_v3_without_losing_review_history(self):
+    def test_schema_v2_migrates_to_current_without_losing_review_history(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = Store(Path(temp_dir) / "evo.sqlite3")
             store.initialize()
@@ -366,6 +368,8 @@ class StoreTests(unittest.TestCase):
                 saved["proposal_id"], decision="revise", actor="human", rationale="Keep revising."
             )
             with store.connection() as connection:
+                connection.execute("DROP TABLE workflow_events")
+                connection.execute("DROP TABLE workflows")
                 connection.execute("DROP TRIGGER experiment_plans_no_update")
                 connection.execute("DROP TRIGGER experiment_plans_no_delete")
                 connection.execute("DROP TABLE experiment_plans")
@@ -374,7 +378,7 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(store.proposal_reviews(saved["proposal_id"])[0]["id"], review["id"])
             self.assertEqual(store.proposal_decisions(saved["proposal_id"])[0]["id"], decision["id"])
             with store.connection() as connection:
-                self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+                self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 4)
 
     def test_proposal_limit_is_validated(self):
         with tempfile.TemporaryDirectory() as temp_dir:

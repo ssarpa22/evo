@@ -94,6 +94,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plans_parser.add_argument("proposal_id", help="Proposal UUID.")
 
+    workflow_parser = commands.add_parser(
+        "workflow", help="Persistent, human-gated workflow for a proposal (no execution)."
+    )
+    workflow_commands = workflow_parser.add_subparsers(dest="workflow_command", required=True)
+    wf_start = workflow_commands.add_parser("start", help="Open the workflow for a proposal.")
+    wf_start.add_argument("proposal_id")
+    wf_show = workflow_commands.add_parser("show", help="Show state and verified history.")
+    wf_show.add_argument("proposal_id")
+    wf_advance = workflow_commands.add_parser("advance", help="Append one gated transition.")
+    wf_advance.add_argument("proposal_id")
+    wf_advance.add_argument("target")
+    wf_advance.add_argument("--actor", required=True, help="Human actor (1-80 characters).")
+    wf_advance.add_argument("--rationale", required=True, help="Rationale (1-2000 characters).")
+    wf_advance.add_argument("--approve", action="store_true", help="Explicit human approval (only for 'approved').")
+    wf_advance.add_argument("--evidence-ref", help="Evidence ledger record_id (only for 'completed').")
+    wf_advance.add_argument("--ledger", type=Path, help="Evidence ledger path (default: HOME/evidence.sqlite3).")
+
+    export_parser = commands.add_parser("export", help="Write a verifiable JSON export of decision records.")
+    export_parser.add_argument("--out", type=Path, required=True, help="Destination file (must not exist).")
+    verify_parser = commands.add_parser("verify-export", help="Verify an export file without touching the database.")
+    verify_parser.add_argument("--file", type=Path, required=True)
+
     commands.add_parser(
         "recover",
         help="Mark orphaned running cycles as interrupted (only when no cycle is active).",
@@ -295,6 +317,43 @@ def _handle_proposal(store: Store, args: argparse.Namespace) -> int:
     return 2
 
 
+def _handle_workflow(store: Store, args: argparse.Namespace, home: Path) -> int:
+    cmd = args.workflow_command
+    try:
+        if cmd == "start":
+            record, created = store.start_workflow(args.proposal_id)
+            record["created"] = created
+        elif cmd == "show":
+            record = store.get_workflow(args.proposal_id)
+            if record is None:
+                print("Workflow not started for this proposal.", file=sys.stderr)
+                return 1
+        else:
+            ledger_path = args.ledger or home / "evidence.sqlite3"
+
+            def evidence_exists(ref: str) -> bool:
+                if not ledger_path.exists():
+                    return False
+                from .knowledge import EvidenceLedger
+
+                ledger = EvidenceLedger(ledger_path)
+                return ledger.verify()["valid"] and any(
+                    item["record_id"] == ref for item in ledger.records(1000)
+                )
+
+            record = store.advance_workflow(
+                args.proposal_id, args.target, actor=args.actor, rationale=args.rationale,
+                human_approval=args.approve, evidence_ref=args.evidence_ref,
+                evidence_exists=evidence_exists,
+            )
+    except ValueError as exc:
+        print(f"Workflow rejected: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(record, ensure_ascii=False, indent=2))
+    print("State recorded only. Nothing was executed, merged, or deployed.", file=sys.stderr)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -309,7 +368,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "doctor":
         return _print_doctor(args.home)
 
-    if args.command in {"cycle", "status", "history", "recover", "proposal"} and not store.path.exists():
+    if args.command in {"cycle", "status", "history", "recover", "proposal", "workflow", "export"} and not store.path.exists():
         print("EVO is not initialized. Run: python -m evo init", file=sys.stderr)
         return 2
 
@@ -339,6 +398,37 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "proposal":
         return _handle_proposal(store, args)
+
+    if args.command == "workflow":
+        return _handle_workflow(store, args, args.home)
+
+    if args.command == "export":
+        from .export import export_store
+
+        if args.out.exists():
+            print("Refusing to overwrite an existing file.", file=sys.stderr)
+            return 2
+        data = export_store(store)
+        try:
+            with args.out.open("x", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        except OSError as exc:
+            print(f"Export failed: {exc}", file=sys.stderr)
+            return 2
+        print(f"Exported {sum(data['counts'].values())} rows. SHA-256: {data['sha256']}")
+        return 0
+
+    if args.command == "verify-export":
+        from .export import verify_export
+
+        try:
+            data = json.loads(args.file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"Cannot read export: {exc}", file=sys.stderr)
+            return 2
+        result = verify_export(data)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["valid"] else 1
 
     if args.command == "recover":
         print(
